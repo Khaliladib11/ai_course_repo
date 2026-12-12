@@ -1,6 +1,6 @@
 # CyberLens API
 
-The FastAPI backend behind CyberLens. Concept endpoints are defined in [`backend/main.py`](backend/main.py), games in [`backend/games.py`](backend/games.py), and player endpoints in [`backend/players.py`](backend/players.py).
+The FastAPI backend behind CyberLens. Concept endpoints are defined in [`backend/main.py`](backend/main.py), games in [`backend/games.py`](backend/games.py), the quiz in [`backend/quiz.py`](backend/quiz.py), and player endpoints in [`backend/players.py`](backend/players.py).
 
 > **For teaching only.** The crypto deliberately uses tiny numbers, and SQL injection is simulated, never executed. Don't reuse any of this as production crypto.
 
@@ -87,6 +87,9 @@ In the example responses below, whitespace is added for readability and `… (tr
 | GET | [`/api/tls`](#get-apitls) | Static list of TLS 1.3 handshake steps |
 | GET | [`/api/games/caesar`](#get-apigamescaesar) | Caesar Cracker levels (no answers) |
 | POST | [`/api/games/caesar/check`](#post-apigamescaesarcheck) | Check a Caesar Cracker shift |
+| GET | [`/api/quiz`](#get-apiquiz) | Random quiz questions, without answers |
+| GET | [`/api/quiz/topics`](#get-apiquiztopics) | Concepts that have quiz questions |
+| POST | [`/api/quiz/check`](#post-apiquizcheck) | Check one quiz answer |
 | GET | [`/api/health`](#get-apihealth) | Health check |
 | GET | [`/api/me`](#get-apime) | The current anonymous player, or `null` |
 | POST | [`/api/me`](#post-apime) | Create a player (or return the current one) and set its cookie |
@@ -860,6 +863,18 @@ Checks the player's shift for one level. A wrong answer's `explanation` is a hin
 |---|---|---|---|
 | `level` | integer | required | 1 to 100 |
 | `shift` | integer | required | 0 to 25 |
+## GET /api/quiz
+
+Returns random questions from [`backend/quiz_questions.json`](backend/quiz_questions.json). The response **never contains `answer` or `explanation`**: answers are checked with [`POST /api/quiz/check`](#post-apiquizcheck). Without a filter, the questions cover as many concepts as possible before any concept repeats.
+
+**Request** (query parameters)
+
+| Field | Type | Required / default | Limits |
+|---|---|---|---|
+| `count` | integer | default `10` | 1 to 20 |
+| `concepts` | string | optional; all concepts if missing or empty | comma-separated concept ids (e.g. `hash,rsa`), max 300 characters |
+
+If the chosen concepts have fewer than `count` questions, all of them are returned.
 
 **Response**
 
@@ -874,6 +889,15 @@ Checks the player's shift for one level. A wrong answer's `explanation` is a hin
 ```bash
 curl -s http://127.0.0.1:8000/api/games/caesar/check -H 'Content-Type: application/json' \
   -d '{"level":1,"shift":3}'
+| `count` | integer | Number of questions returned |
+| `questions` | object[] | `id`, `concept`, `difficulty` (1 to 3), `question`, `options` (four strings) and, for some questions, `code` (a monospace block) |
+
+**Example**
+
+The questions are random and vary on every request.
+
+```bash
+curl -s 'http://127.0.0.1:8000/api/quiz?count=1&concepts=hash'
 ```
 
 ```json
@@ -881,6 +905,82 @@ curl -s http://127.0.0.1:8000/api/games/caesar/check -H 'Content-Type: applicati
   "correct": true,
   "explanation": "Shifting every letter back by 3 turns the ciphertext into English.",
   "plaintext": "MEET ME AT THE LIBRARY"
+  "count": 1,
+  "questions": [
+    {
+      "id": "hash-avalanche",
+      "concept": "hash",
+      "difficulty": 1,
+      "question": "You change one letter of a message. About how many of the 256 SHA-256 output bits flip?",
+      "options": ["1", "8", "About 128", "All 256"]
+    }
+  ]
+}
+```
+
+**Domain errors (400)**
+
+| `detail` | When |
+|---|---|
+| `Unknown concept: <ids>` | `concepts` names an id that has no questions |
+
+## GET /api/quiz/topics
+
+Lists the concepts that have quiz questions, in the order of the question file.
+
+**Request:** no parameters.
+
+**Response:** `topics` is an array of objects with `id` (concept id) and `count` (number of questions).
+
+**Example**
+
+```bash
+curl -s http://127.0.0.1:8000/api/quiz/topics
+```
+
+```json
+{"topics": [{"id": "hash", "count": 4}, {"id": "sym", "count": 4}, "… (trimmed)"]}
+```
+
+**Domain errors:** none.
+
+## POST /api/quiz/check
+
+Checks one answer on the server and explains it.
+
+**Request**
+
+| Field | Type | Required / default | Limits |
+|---|---|---|---|
+| `questionId` | string | required | 1 to 64 characters |
+| `choice` | integer | required | 0 to 3, the index of the chosen option |
+
+**Response**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `questionId` | string | The question checked |
+| `concept` | string | The question's concept id |
+| `choice` | integer | The choice that was sent |
+| `correct` | boolean | `true` if `choice` equals `answer` |
+| `answer` | integer | Index of the correct option |
+| `explanation` | string | Why that option is correct |
+
+**Example**
+
+```bash
+curl -s http://127.0.0.1:8000/api/quiz/check -H 'Content-Type: application/json' \
+  -d '{"questionId":"hash-avalanche","choice":3}'
+```
+
+```json
+{
+  "questionId": "hash-avalanche",
+  "concept": "hash",
+  "choice": 3,
+  "correct": false,
+  "answer": 2,
+  "explanation": "About half the bits flip, so similar inputs give unrelated hashes."
 }
 ```
 
@@ -889,6 +989,7 @@ curl -s http://127.0.0.1:8000/api/games/caesar/check -H 'Content-Type: applicati
 | Status | `detail` | When |
 |---|---|---|
 | 404 | `Unknown level` | `level` is within limits but no such level exists |
+| 404 | `Unknown question` | No question has this `questionId` |
 
 ## GET /api/health
 

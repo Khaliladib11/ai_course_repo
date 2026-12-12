@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 import db
 import players
 from games import router as games_router
+from quiz import router as quiz_router
 
 app = FastAPI(title="CyberLens API", lifespan=db.lifespan)
 app.add_middleware(
@@ -31,6 +32,7 @@ app.add_middleware(
 )
 app.include_router(games_router)
 app.include_router(players.router)
+app.include_router(quiz_router)
 
 
 def to_bits(hex_str: str) -> str:

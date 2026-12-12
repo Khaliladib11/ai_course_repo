@@ -47,7 +47,7 @@ Read [PLAN.md](PLAN.md) first: it has the decisions, the order and the rules for
 - [ ] [Task 10](task10.md): Break the Key (needs 9)
 - [ ] [Task 11](task11.md): Phish or Legit? (needs 9)
 - [ ] [Task 12](task12.md): SQL Injection Escape Room (needs 9)
-- [ ] [Task 13](task13.md): Final quiz (needs 5)
+- [x] [Task 13](task13.md): Final quiz (needs 5)
 
 ## Phase 3: Database
 - [x] [Task 14](task14.md): Database and anonymous players (needs 5)

@@ -1,0 +1,573 @@
+{
+  "questions": [
+    {
+      "id": "hash-one-way",
+      "concept": "hash",
+      "difficulty": 1,
+      "question": "What does it mean that a hash function is one-way?",
+      "options": [
+        "You can compute the hash from the input, but not the input from the hash",
+        "Only one person can compute a given hash",
+        "Each input can be hashed only once",
+        "It encrypts in one direction with a public key"
+      ],
+      "answer": 0,
+      "explanation": "Hashing is easy forwards and infeasible backwards. There is no key and nothing to decrypt."
+    },
+    {
+      "id": "hash-salt",
+      "concept": "hash",
+      "difficulty": 2,
+      "question": "Two users both pick the password \"sunshine\". The site adds a unique random salt per user before hashing. What changes?",
+      "options": [
+        "Nothing: the stored hashes are still identical",
+        "The same password now gives different hashes, so one precomputed table can't crack them all",
+        "The password becomes impossible to guess",
+        "The server can now reverse the hash"
+      ],
+      "answer": 1,
+      "explanation": "Salts make equal passwords hash differently, which defeats rainbow tables and hides reused passwords. A weak password is still guessable one hash at a time."
+    },
+    {
+      "id": "hash-avalanche",
+      "concept": "hash",
+      "difficulty": 1,
+      "question": "You change one letter of a message. About how many of the 256 SHA-256 output bits flip?",
+      "options": [
+        "1",
+        "8",
+        "About 128",
+        "All 256"
+      ],
+      "answer": 2,
+      "explanation": "About half the bits flip, so similar inputs give unrelated hashes."
+    },
+    {
+      "id": "hash-integrity",
+      "concept": "hash",
+      "difficulty": 2,
+      "question": "You download installer.exe, and the vendor's page lists its SHA-256. The hash you compute matches. What does that tell you?",
+      "options": [
+        "The file is free of malware",
+        "The file was encrypted while it downloaded",
+        "You are definitely on the real vendor's site",
+        "Your file is identical to the one the hash was computed from"
+      ],
+      "answer": 3,
+      "explanation": "A matching hash proves the bytes are the same. It says nothing about whether that file is safe, or whether the page listing the hash is genuine."
+    },
+    {
+      "id": "sym-shared-key",
+      "concept": "sym",
+      "difficulty": 1,
+      "question": "With symmetric encryption, what do the sender and the receiver need?",
+      "options": [
+        "Each their own private key",
+        "The same secret key",
+        "A certificate from a trusted authority",
+        "Nothing: the algorithm itself is the secret"
+      ],
+      "answer": 1,
+      "explanation": "One shared key both locks and unlocks. The hard part is getting that key to both sides safely, which is what Diffie-Hellman solves."
+    },
+    {
+      "id": "sym-caesar-keys",
+      "concept": "sym",
+      "difficulty": 1,
+      "question": "An attacker intercepts a Caesar-cipher message. How many keys might they have to try?",
+      "options": [
+        "25, so a computer tries them all instantly",
+        "About a million",
+        "2^128, like AES",
+        "None: without the key it can't be broken"
+      ],
+      "answer": 0,
+      "explanation": "There are only 25 useful shifts. A key space that small falls to brute force in moments."
+    },
+    {
+      "id": "sym-xor-reuse",
+      "concept": "sym",
+      "difficulty": 3,
+      "question": "Two different messages are XORed with the same key. An attacker has both ciphertexts but not the key. What can they compute?",
+      "code": "C1 = P1 XOR K\nC2 = P2 XOR K",
+      "options": [
+        "Nothing useful",
+        "Only the length of the key",
+        "The XOR of the two plaintexts, which leaks a lot about both",
+        "The hash of the key"
+      ],
+      "answer": 2,
+      "explanation": "C1 XOR C2 = (P1 XOR K) XOR (P2 XOR K) = P1 XOR P2: the key cancels out. Never reuse a one-time pad."
+    },
+    {
+      "id": "sym-frequency",
+      "concept": "sym",
+      "difficulty": 2,
+      "question": "In a long English message encrypted with a Caesar cipher, the most common ciphertext letter is H. Why is that a big clue?",
+      "options": [
+        "H is always the key letter",
+        "Caesar ciphers never produce H on their own",
+        "It means the message was compressed first",
+        "H is probably E shifted by 3, which gives away the shift"
+      ],
+      "answer": 3,
+      "explanation": "E is the most common letter in English. Shifting changes letters but keeps their frequencies, so frequency analysis reveals the key."
+    },
+    {
+      "id": "rsa-which-key",
+      "concept": "rsa",
+      "difficulty": 1,
+      "question": "Alice wants to send Bob a message that only Bob can read. Which key does she encrypt with?",
+      "options": [
+        "Bob's public key",
+        "Bob's private key",
+        "Alice's private key",
+        "Alice's public key"
+      ],
+      "answer": 0,
+      "explanation": "Anyone can lock with Bob's public key, but only Bob's private key unlocks it."
+    },
+    {
+      "id": "rsa-signature",
+      "concept": "rsa",
+      "difficulty": 2,
+      "question": "Bob signs a message with RSA. You check the signature with Bob's public key and it is valid. What do you learn?",
+      "options": [
+        "The message is now encrypted",
+        "It came from whoever holds Bob's private key, and it wasn't changed",
+        "Bob's private key",
+        "It was sent over HTTPS"
+      ],
+      "answer": 1,
+      "explanation": "A signature proves origin and integrity. It does not hide the message."
+    },
+    {
+      "id": "rsa-tiny-n",
+      "concept": "rsa",
+      "difficulty": 2,
+      "question": "A toy RSA key has these public values. Why is it easy to break?",
+      "code": "n = 3233\ne = 17",
+      "options": [
+        "e = 17 is too small",
+        "n is an odd number",
+        "3233 quickly factors into 61 × 53, which gives away the private key",
+        "n should itself be a prime"
+      ],
+      "answer": 2,
+      "explanation": "RSA's security rests on factoring n being hard. With p and q known, anyone can compute d. Real keys use n with over 600 digits."
+    },
+    {
+      "id": "rsa-publish",
+      "concept": "rsa",
+      "difficulty": 1,
+      "question": "Is it safe to publish your RSA public key on your website?",
+      "options": [
+        "No: anyone could decrypt messages sent to you",
+        "Only if you encrypt it first",
+        "No: it lets people forge your signatures",
+        "Yes: it is meant to be public, as long as the private key stays secret"
+      ],
+      "answer": 3,
+      "explanation": "The public key only encrypts and verifies. Decrypting and signing need the private key."
+    },
+    {
+      "id": "dh-purpose",
+      "concept": "dh",
+      "difficulty": 1,
+      "question": "What does Diffie-Hellman let two people do?",
+      "options": [
+        "Prove who they are to each other",
+        "Send a message encrypted with a public key",
+        "Agree on a shared secret while Eve watches every message",
+        "Store passwords safely"
+      ],
+      "answer": 2,
+      "explanation": "Both sides combine their own secret with the other's public value and get the same number. Eve sees only the public values."
+    },
+    {
+      "id": "dh-eve-missing",
+      "concept": "dh",
+      "difficulty": 2,
+      "question": "Eve records everything Alice and Bob send. What is she missing to compute their shared secret?",
+      "code": "p = 23, g = 5\nA = 8    (Alice → Bob)\nB = 19   (Bob → Alice)",
+      "options": [
+        "Nothing: she can compute it from these values",
+        "Only p",
+        "The value of g",
+        "a or b, the secret exponents that never leave Alice and Bob"
+      ],
+      "answer": 3,
+      "explanation": "Getting a from A = g^a mod p is the discrete logarithm problem, which is infeasible for large p."
+    },
+    {
+      "id": "dh-mitm",
+      "concept": "dh",
+      "difficulty": 3,
+      "question": "Plain Diffie-Hellman doesn't check who is on the other end. What attack does that allow?",
+      "options": [
+        "Mallory sits in the middle and runs a separate exchange with each side",
+        "Eve computes the secret from A and B alone",
+        "The shared secret is sent in plain text",
+        "Alice and Bob end up with different secrets"
+      ],
+      "answer": 0,
+      "explanation": "Without authentication, Mallory can swap in her own values. TLS prevents this by signing the exchange with a certificate's key."
+    },
+    {
+      "id": "dh-small-p",
+      "concept": "dh",
+      "difficulty": 2,
+      "question": "The demo uses p = 23. Why do real exchanges use a p with hundreds of digits, or elliptic curves?",
+      "options": [
+        "A small p makes the math give wrong answers",
+        "With a small p, Eve can try every exponent until g^x mod p equals A",
+        "Big numbers make the messages shorter",
+        "Only big numbers can be prime"
+      ],
+      "answer": 1,
+      "explanation": "With p = 23 there are only 22 exponents to try. Security comes from the search being too large."
+    },
+    {
+      "id": "tls-padlock",
+      "concept": "tls",
+      "difficulty": 1,
+      "question": "What does the padlock in your browser's address bar tell you?",
+      "options": [
+        "The site is honest and safe to shop on",
+        "The site contains no malware",
+        "Nobody can tell which site you are visiting",
+        "Traffic is encrypted, and the server proved it owns a certificate for that name"
+      ],
+      "answer": 3,
+      "explanation": "The padlock is about the connection, not the trustworthiness of whoever runs the site."
+    },
+    {
+      "id": "tls-certificate",
+      "concept": "tls",
+      "difficulty": 2,
+      "question": "Why does the server send a certificate signed by a Certificate Authority?",
+      "options": [
+        "So the browser can check that the public key really belongs to that domain",
+        "To encrypt the whole session with the certificate",
+        "To compress the traffic",
+        "So the server can read your cookies"
+      ],
+      "answer": 0,
+      "explanation": "The CA's signature vouches that the key belongs to the domain. Without it, a man in the middle could present his own key."
+    },
+    {
+      "id": "tls-bulk-data",
+      "concept": "tls",
+      "difficulty": 2,
+      "question": "After the handshake, how is the actual HTTP data encrypted?",
+      "options": [
+        "With RSA, message by message",
+        "With fast symmetric keys derived from the shared secret",
+        "It isn't: only the handshake is encrypted",
+        "With the certificate"
+      ],
+      "answer": 1,
+      "explanation": "Public-key crypto is slow, so it is only used to agree on keys. The data itself uses a fast symmetric cipher such as AES-GCM."
+    },
+    {
+      "id": "tls-lookalike",
+      "concept": "tls",
+      "difficulty": 2,
+      "question": "A link takes you to paypa1-login.com, which shows a padlock. What does the padlock tell you?",
+      "options": [
+        "It is the real PayPal",
+        "PayPal has approved this domain",
+        "Only that your connection to paypa1-login.com is encrypted",
+        "The site can't steal your password"
+      ],
+      "answer": 2,
+      "explanation": "Anyone can get a certificate for a domain they own, including a lookalike. Check the domain name itself."
+    },
+    {
+      "id": "pw-best-change",
+      "concept": "pw",
+      "difficulty": 1,
+      "question": "Which change adds the most guessing work to a password?",
+      "options": [
+        "Swapping 'a' for '@'",
+        "Capitalizing the first letter",
+        "Adding another random word, making it much longer",
+        "Adding '1' at the end"
+      ],
+      "answer": 2,
+      "explanation": "Length multiplies the search space. Predictable substitutions and suffixes are the first things crackers try."
+    },
+    {
+      "id": "pw-random-lowercase",
+      "concept": "pw",
+      "difficulty": 2,
+      "question": "A password is 8 random lowercase letters. How many possibilities must an attacker search in the worst case?",
+      "options": [
+        "8 × 26 = 208",
+        "26^8, about 200 billion",
+        "8^26",
+        "2^8 = 256"
+      ],
+      "answer": 1,
+      "explanation": "Each position has 26 choices, so there are 26 × 26 × … (8 times) = 26^8. A fast GPU searches that in seconds against a fast hash."
+    },
+    {
+      "id": "pw-reuse",
+      "concept": "pw",
+      "difficulty": 1,
+      "question": "You use the same strong password on 20 sites. One of them is breached and stored passwords in plain text. What is the risk?",
+      "options": [
+        "None, because the password is strong",
+        "Only the breached site is affected",
+        "The password slowly becomes weaker over time",
+        "Attackers try the same email and password on the other sites"
+      ],
+      "answer": 3,
+      "explanation": "This is credential stuffing. Strength doesn't help once the password itself has leaked, so use a different password per site."
+    },
+    {
+      "id": "pw-pattern",
+      "concept": "pw",
+      "difficulty": 2,
+      "question": "Why is \"Summer2024!\" weak, even though it has uppercase, lowercase, a digit and a symbol?",
+      "options": [
+        "It follows a common pattern that crackers try early",
+        "It is too long",
+        "Symbols make passwords weaker",
+        "It has no repeated characters"
+      ],
+      "answer": 0,
+      "explanation": "Crackers start with words, seasons, years and a trailing symbol. Real strength comes from randomness, not from ticking character-type boxes."
+    },
+    {
+      "id": "kdf-why-slow",
+      "concept": "kdf",
+      "difficulty": 1,
+      "question": "Why should password hashes be slow on purpose?",
+      "options": [
+        "So the server can decrypt them if needed",
+        "Each guess costs the attacker more, while one login barely notices",
+        "Fast hashes produce more collisions",
+        "Slow hashes take less storage"
+      ],
+      "answer": 1,
+      "explanation": "You hash one password per login. An attacker hashes billions of guesses, so they feel every extra iteration."
+    },
+    {
+      "id": "kdf-iterations",
+      "concept": "kdf",
+      "difficulty": 2,
+      "question": "You raise PBKDF2 from 10,000 to 100,000 iterations. What happens to an attacker's guesses per second?",
+      "options": [
+        "They stay the same",
+        "They double",
+        "They drop to about a tenth",
+        "They drop to zero"
+      ],
+      "answer": 2,
+      "explanation": "Each guess now costs ten times as much work, so the guess rate falls tenfold."
+    },
+    {
+      "id": "kdf-sha256-store",
+      "concept": "kdf",
+      "difficulty": 2,
+      "question": "A team stores passwords like this. What is the main weakness?",
+      "code": "stored = sha256(salt + password)",
+      "options": [
+        "The salt makes the hash reversible",
+        "SHA-256 is broken and has known collisions",
+        "Passwords should be encrypted instead of hashed",
+        "SHA-256 is fast, so stolen hashes can be guessed billions of times per second"
+      ],
+      "answer": 3,
+      "explanation": "The salt helps, but one fast hash is cheap to brute-force. Use a slow password hash such as Argon2id, scrypt, bcrypt or PBKDF2."
+    },
+    {
+      "id": "kdf-choice",
+      "concept": "kdf",
+      "difficulty": 1,
+      "question": "Which is a good choice for storing passwords today?",
+      "options": [
+        "Argon2id, through a maintained library",
+        "MD5 with a salt",
+        "AES encryption, with the key in the config file",
+        "SHA-256, run once"
+      ],
+      "answer": 0,
+      "explanation": "Argon2id is a password hashing algorithm built to be slow and memory-hard. Encryption is reversible, and fast hashes are cheap to guess."
+    },
+    {
+      "id": "jwt-payload-secret",
+      "concept": "jwt",
+      "difficulty": 1,
+      "question": "Is the payload of a normal signed JWT secret?",
+      "options": [
+        "Yes: it is encrypted with the server's secret",
+        "Yes: only the browser can read it",
+        "No: it is only base64url encoded, so anyone with the token can read it",
+        "Only the header is readable"
+      ],
+      "answer": 2,
+      "explanation": "A JWT is signed, not encrypted. Decoding base64url needs no key."
+    },
+    {
+      "id": "jwt-tamper",
+      "concept": "jwt",
+      "difficulty": 2,
+      "question": "An attacker edits the payload of their own token like this, without knowing the secret, and sends it. What does a correctly built server do?",
+      "code": "{\"sub\":\"42\",\"role\":\"user\"}\n        ↓\n{\"sub\":\"42\",\"role\":\"admin\"}",
+      "options": [
+        "Accepts it, because the payload is valid JSON",
+        "Accepts it but logs a warning",
+        "Re-signs it with the new role",
+        "Rejects it, because the signature no longer matches"
+      ],
+      "answer": 3,
+      "explanation": "The signature covers the header and payload. Changing one byte breaks it, and only the secret can make a new one."
+    },
+    {
+      "id": "jwt-secret-leak",
+      "concept": "jwt",
+      "difficulty": 2,
+      "question": "Someone learns the server's HS256 signing secret. What can they do?",
+      "options": [
+        "Forge valid tokens for any user, including admins",
+        "Only read existing tokens",
+        "Nothing without the users' passwords",
+        "Only change the header"
+      ],
+      "answer": 0,
+      "explanation": "Whoever has the HMAC secret can sign anything. Keep it long, random and out of the code."
+    },
+    {
+      "id": "jwt-sensitive-data",
+      "concept": "jwt",
+      "difficulty": 2,
+      "question": "A developer puts each user's home address in the JWT payload \"because it's signed\". What is the problem?",
+      "options": [
+        "Signed payloads can't hold strings",
+        "Signing protects against changes, not against reading: anyone with the token sees the address",
+        "The token stops being valid",
+        "The signature reveals the secret"
+      ],
+      "answer": 1,
+      "explanation": "Integrity is not confidentiality. Keep private data out of the payload, or use an encrypted token format."
+    },
+    {
+      "id": "sqli-which-part",
+      "concept": "sqli",
+      "difficulty": 2,
+      "question": "The app builds this query from a login form. Which part did the attacker type into the username field?",
+      "code": "SELECT * FROM users WHERE username = 'admin' --' AND password = 'x'",
+      "options": [
+        "SELECT * FROM users",
+        "WHERE username =",
+        "AND password = 'x'",
+        "admin' --"
+      ],
+      "answer": 3,
+      "explanation": "The quote closes the string early, and -- comments out the password check. User input became SQL code."
+    },
+    {
+      "id": "sqli-fix",
+      "concept": "sqli",
+      "difficulty": 1,
+      "question": "What is the real fix for SQL injection?",
+      "options": [
+        "Parameterized queries, so input is always sent as data",
+        "Escaping single quotes by hand",
+        "Hiding database error messages",
+        "Limiting the username to 20 characters"
+      ],
+      "answer": 0,
+      "explanation": "Placeholders keep the query structure fixed, so input can never become code. The other options are easy to get wrong or bypass."
+    },
+    {
+      "id": "sqli-tautology",
+      "concept": "sqli",
+      "difficulty": 2,
+      "question": "An attacker types ' OR '1'='1 into both fields. Why does this query log them in?",
+      "code": "SELECT * FROM users\nWHERE username = '' OR '1'='1'\n  AND password = '' OR '1'='1'",
+      "options": [
+        "The database ignores the password column",
+        "'1'='1' is always true, so the WHERE clause matches every row",
+        "The quotes cancel each other out",
+        "It causes a syntax error that the server ignores"
+      ],
+      "answer": 1,
+      "explanation": "OR with an always-true condition makes the whole clause true, so every user comes back and the app logs in as the first one."
+    },
+    {
+      "id": "sqli-comment",
+      "concept": "sqli",
+      "difficulty": 2,
+      "question": "What does the -- do in the input admin' -- ?",
+      "options": [
+        "Subtracts one from the user id",
+        "Logs the attacker out",
+        "Comments out the rest of the query, including the password check",
+        "Escapes the quote"
+      ],
+      "answer": 2,
+      "explanation": "Everything after -- is a comment in SQL, so the database never checks the password."
+    },
+    {
+      "id": "xss-whose-browser",
+      "concept": "xss",
+      "difficulty": 1,
+      "question": "In a stored XSS attack, whose browser runs the attacker's script?",
+      "options": [
+        "Other users who view the page with the injected content",
+        "Only the attacker's",
+        "The server's",
+        "Nobody: scripts inside comments never run"
+      ],
+      "answer": 0,
+      "explanation": "The script is saved by the site and served to every visitor, where it runs as if the site wrote it."
+    },
+    {
+      "id": "xss-escaped",
+      "concept": "xss",
+      "difficulty": 2,
+      "question": "The server turns < into &lt; (and so on) before inserting this comment into the page. What does a visitor see?",
+      "code": "<script>steal()</script>",
+      "options": [
+        "An empty comment",
+        "The text <script>steal()</script>, shown as plain text and not run",
+        "An alert box",
+        "A server error"
+      ],
+      "answer": 1,
+      "explanation": "Escaping makes the browser display the characters instead of parsing them as HTML, so the script never runs."
+    },
+    {
+      "id": "xss-impact",
+      "concept": "xss",
+      "difficulty": 2,
+      "question": "Why is an injected script dangerous even if the page looks unchanged?",
+      "options": [
+        "It makes the page load slowly",
+        "It edits the server's database directly",
+        "It runs as the site, so it can read the page's data and act as the logged-in user",
+        "It only affects the attacker"
+      ],
+      "answer": 2,
+      "explanation": "The browser can't tell the injected script from the site's own, so it gets the same access: the page's data, requests sent as the user, and any cookies not marked HttpOnly."
+    },
+    {
+      "id": "xss-reflected",
+      "concept": "xss",
+      "difficulty": 3,
+      "question": "A search page shows \"No results for <your query>\" by inserting the query into the HTML unchanged. Which input shows that it is vulnerable to XSS?",
+      "code": "<p>No results for {query}</p>",
+      "options": [
+        "' OR '1'='1",
+        "../../etc/passwd",
+        "admin' --",
+        "<img src=x onerror=alert(1)>"
+      ],
+      "answer": 3,
+      "explanation": "The img tag's onerror handler runs JavaScript when the broken image fails to load. The other inputs target SQL or file paths, not HTML."
+    }
+  ]
+}
