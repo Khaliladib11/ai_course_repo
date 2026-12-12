@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, useApi } from '../api.js'
 
 const START = 1000
@@ -12,6 +12,8 @@ export default function Csrf() {
   const [csrfToken, setCsrfToken] = useState(false)
   const [balance, setBalance] = useState(START)
   const [outcome, setOutcome] = useState(null)
+  // Changing a defense starts a new attempt, so the old result can't contradict it.
+  useEffect(() => { setOutcome(null) }, [method, sameSite, csrfToken])
   const [busy, setBusy] = useState(false)
   const body = { method, sameSite, csrfToken }
   const { data, error } = useApi('/csrf', body, 100)

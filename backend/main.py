@@ -24,6 +24,20 @@ from games import router as games_router
 from quiz import router as quiz_router
 
 app = FastAPI(title="CyberLens API", lifespan=db.lifespan)
+
+
+@app.exception_handler(UnicodeEncodeError)
+def bad_text(request, exc):
+    # JSON can carry a lone surrogate like "\ud800": Pydantic accepts it as a
+    # str, but it can't be encoded to UTF-8. Answer 400 instead of a 500.
+    from fastapi.responses import JSONResponse
+    return JSONResponse({"detail": "The text contains an invalid character"}, status_code=400)
+
+
+def reject_constant(name: str):
+    # json.loads accepts NaN and Infinity, which aren't valid JSON and can't be
+    # sent back in a response.
+    raise ValueError(f"{name} is not valid JSON")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -583,7 +597,10 @@ class JwtSignIn(BaseModel):
 def jwt_sign(body: JwtSignIn):
     header = {"alg": "HS256", "typ": "JWT"}
     h = b64url(json.dumps(header, separators=(",", ":")).encode())
-    p = b64url(json.dumps(body.payload, separators=(",", ":")).encode())
+    try:
+        p = b64url(json.dumps(body.payload, separators=(",", ":"), allow_nan=False).encode())
+    except ValueError:
+        raise HTTPException(400, "The payload can't contain NaN or Infinity")
     sig = b64url(hmac.new(body.secret.encode(), f"{h}.{p}".encode(), hashlib.sha256).digest())
     return {"token": f"{h}.{p}.{sig}", "header": header, "payload": body.payload}
 
@@ -600,8 +617,8 @@ def jwt_verify(body: JwtVerifyIn):
         raise HTTPException(400, "A JWT has exactly three dot-separated parts")
     h, p, sig = parts
     try:
-        header = json.loads(b64url_decode(h))
-        payload = json.loads(b64url_decode(p))
+        header = json.loads(b64url_decode(h), parse_constant=reject_constant)
+        payload = json.loads(b64url_decode(p), parse_constant=reject_constant)
     except Exception:
         raise HTTPException(400, "Header or payload is not valid base64url JSON")
     expected = b64url(hmac.new(body.secret.encode(), f"{h}.{p}".encode(), hashlib.sha256).digest())

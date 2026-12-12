@@ -32,8 +32,8 @@ export default function Kdf() {
           so every guess costs more. Drag the slider and watch both sides. (Don't type a real password.)
         </p>
         <div className="row">
-          <label style={{ flex: 1 }}>Password
-            <input value={password} maxLength={64} onChange={e => setPassword(e.target.value)} style={{ width: '100%' }} />
+          <label className="field">Password
+            <input type="text" value={password} maxLength={64} onChange={e => setPassword(e.target.value)} />
           </label>
           <button className="btn" onClick={() => setSalt(randomSalt())}>New salt</button>
         </div>
@@ -51,7 +51,7 @@ export default function Kdf() {
               <div style={{ wordBreak: 'break-all' }}>{data.sha256.hash}</div>
             </div>
             <div className="query">
-              <div className="muted">PBKDF2 × {iterations.toLocaleString()} · {ms(data.pbkdf2.ms)}</div>
+              <div className="muted">PBKDF2 × {data.pbkdf2.iterations.toLocaleString()} · {ms(data.pbkdf2.ms)}</div>
               <div style={{ wordBreak: 'break-all' }}>{data.pbkdf2.hash}</div>
             </div>
           </div>

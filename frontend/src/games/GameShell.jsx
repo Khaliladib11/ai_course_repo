@@ -57,6 +57,7 @@ export default function GameShell({ game, hint, debrief, onLevelComplete = () =>
   }
 
   function win(explanation) {
+    if (won) return // a second submit after winning must not count twice
     const taken = secondsRef.current
     setWon({ seconds: taken, explanation })
     setDone(d => ({ ...d, [level.level]: taken }))
@@ -76,7 +77,7 @@ export default function GameShell({ game, hint, debrief, onLevelComplete = () =>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <div className="toggle" role="group" aria-label="Levels">
             {levels.map((l, i) => (
-              <button key={l.level} className={i === index ? 'on' : ''} aria-pressed={i === index} onClick={() => go(i)}>
+              <button key={l.level} className={i === index ? 'on' : ''} aria-pressed={i === index} onClick={() => i !== index && go(i)}>
                 Level {l.level}{done[l.level] !== undefined ? ' ✓' : ''}
               </button>
             ))}

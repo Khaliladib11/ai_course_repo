@@ -27,6 +27,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # first tim
 | Status | Cause | Body |
 |---|---|---|
 | 400 | Valid fields, but the values break a rule of the concept (e.g. non-prime `p`) | `detail` is a string |
+| 400 | Text with a character that can't be encoded as UTF-8 (a lone surrogate like `\ud800`) | `detail` is `The text contains an invalid character` |
 | 404 | Unknown game level (game endpoints only) | `detail` is a string |
 | 422 | Pydantic validation: missing field, wrong type, value out of limits, malformed JSON | `detail` is a list, one item per problem |
 | 500 | Unhandled exception | Plain text `Internal Server Error`, not JSON |

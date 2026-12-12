@@ -16,7 +16,7 @@ export async function api(path, body, method) {
     throw new Error(res.ok ? 'The server sent a response that could not be read' : 'Something went wrong on the server')
   }
   if (!res.ok) {
-    const msg = typeof data.detail === 'string' ? data.detail : data.detail?.[0]?.msg || 'Request failed'
+    const msg = typeof data?.detail === 'string' ? data.detail : data?.detail?.[0]?.msg || 'Request failed'
     throw new Error(msg)
   }
   return data
