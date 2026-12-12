@@ -80,6 +80,7 @@ In the example responses below, whitespace is added for readability and `… (tr
 | POST | [`/api/totp`](#post-apitotp) | Two-factor (TOTP) code for a secret and a time, with each step |
 | POST | [`/api/sqli`](#post-apisqli) | Simulated SQL injection on a login query |
 | POST | [`/api/xss`](#post-apixss) | Unsafe and escaped HTML for a comment |
+| POST | [`/api/csrf`](#post-apicsrf) | Simulated cross-site request forgery against a bank transfer |
 | POST | [`/api/jwt/sign`](#post-apijwtsign) | Create an HS256 JWT |
 | POST | [`/api/jwt/verify`](#post-apijwtverify) | Decode a JWT and check its signature |
 | GET | [`/api/tls`](#get-apitls) | Static list of TLS 1.3 handshake steps |
@@ -635,6 +636,56 @@ curl -s http://127.0.0.1:8000/api/xss -H 'Content-Type: application/json' \
     "Event handler attribute (onerror, onload, onclick…) runs JavaScript",
     "HTML tag: the browser will parse it as markup"
   ]
+}
+```
+
+**Domain errors:** none.
+
+## POST /api/csrf
+
+Simulates a cross-site request forgery. A victim logged in to `bank.example` clicks a button on `evil.example` that sends the browser to the bank's transfer URL. The endpoint works out whether the browser attaches the session cookie and how the bank answers. Nothing is sent to another site.
+
+**Request**
+
+| Field | Type | Required / default | Limits |
+|---|---|---|---|
+| `method` | string | required | `GET` or `POST` |
+| `sameSite` | string | required | `none`, `lax` or `strict` |
+| `csrfToken` | boolean | required | Whether the bank checks a CSRF token |
+
+**Response**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `cookieSent` | boolean | Whether the browser attaches the bank's session cookie |
+| `status` | integer | The bank's simulated answer: 401, 403 or 200 |
+| `attackWorked` | boolean | `true` when the transfer goes through (status 200) |
+| `request` | string | The raw HTTP request the browser sends, with a `Cookie:` line only if `cookieSent` |
+| `steps` | object[] | What happens, in order; each item has `title` and `detail` |
+| `explanation` | string | One-sentence summary of the outcome |
+
+The cookie is sent always with `none`, only for `GET` with `lax`, and never with `strict`. Without the cookie the bank answers 401. With the cookie, it answers 403 if `csrfToken` is on and 200 (money transferred) if it's off. So the attack works only for `none` with either method and for `lax` with `GET`, each without a token.
+
+`status` is part of the simulation: the endpoint itself always responds with 200.
+
+**Example**
+
+```bash
+curl -s http://127.0.0.1:8000/api/csrf -H 'Content-Type: application/json' \
+  -d '{"method":"GET","sameSite":"lax","csrfToken":false}'
+```
+
+```json
+{
+  "cookieSent": true,
+  "status": 200,
+  "attackWorked": true,
+  "request": "GET /transfer?to=evil&amount=500 HTTP/1.1\nHost: bank.example\nReferer: https://evil.example/\nCookie: session=victim-session-id\n\n",
+  "steps": [
+    {"title": "You click \"Claim your prize\"", "detail": "evil.example's button is a link that sends your browser to bank.example/transfer?to=evil&amount=500."},
+    … (trimmed)
+  ],
+  "explanation": "The browser attached your cookie automatically, and the bank couldn't tell the request came from evil.example. 500 transferred."
 }
 ```
 

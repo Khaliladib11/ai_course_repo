@@ -479,6 +479,83 @@ def xss(body: XssIn):
     }
 
 
+# ---------------------------------------------------------------- CSRF
+# Simulated: nothing is sent anywhere. A victim logged in to bank.example
+# clicks a button on evil.example that navigates to the bank's transfer URL.
+class CsrfIn(BaseModel):
+    method: str = Field(pattern="^(GET|POST)$")
+    sameSite: str = Field(pattern="^(none|lax|strict)$")
+    csrfToken: bool
+
+
+SAMESITE_RULES = {
+    "none": "SameSite=None: the browser attaches the cookie to every request, whichever site starts it.",
+    "lax": "SameSite=Lax: the cookie goes with top-level GET navigations from other sites, but not with cross-site POSTs.",
+    "strict": "SameSite=Strict: the cookie never goes with a request that another site starts.",
+}
+
+
+@app.post("/api/csrf")
+def csrf(body: CsrfIn):
+    m, ss = body.method, body.sameSite
+    cookie_sent = ss == "none" or (ss == "lax" and m == "GET")
+
+    if m == "GET":
+        lines = ["GET /transfer?to=evil&amount=500 HTTP/1.1", "Host: bank.example", "Referer: https://evil.example/"]
+    else:
+        lines = [
+            "POST /transfer HTTP/1.1",
+            "Host: bank.example",
+            "Origin: https://evil.example",
+            "Content-Type: application/x-www-form-urlencoded",
+        ]
+    if cookie_sent:
+        lines.append("Cookie: session=victim-session-id")
+    request = "\n".join(lines) + "\n\n"
+    if m == "POST":
+        request += "to=evil&amount=500"
+
+    trap = (
+        "a link that sends your browser to bank.example/transfer?to=evil&amount=500"
+        if m == "GET"
+        else "a hidden form that POSTs to=evil&amount=500 to bank.example/transfer"
+    )
+    steps = [
+        {"title": "You click \"Claim your prize\"", "detail": f"evil.example's button is {trap}."},
+        {
+            "title": "The browser decides on the cookie",
+            "detail": SAMESITE_RULES[ss] + (" So it attaches your bank session cookie." if cookie_sent else " So no cookie is attached."),
+        },
+    ]
+
+    if not cookie_sent:
+        status, worked = 401, False
+        steps.append({"title": "The bank checks the login", "detail": "No session cookie: the bank doesn't know who you are and answers 401."})
+        explanation = "The bank doesn't know who you are, so the forged request is refused. SameSite kept your cookie at home."
+    elif body.csrfToken:
+        status, worked = 403, False
+        steps.append({"title": "The bank checks the login", "detail": "The session cookie is valid, so the bank thinks it's you."})
+        steps.append({
+            "title": "The bank checks the CSRF token",
+            "detail": "Real forms on bank.example carry a secret token. evil.example can't read it, so the forged request has none: 403.",
+        })
+        explanation = "The forged request has no valid token, so the bank refuses it even though your cookie came along."
+    else:
+        status, worked = 200, True
+        steps.append({"title": "The bank checks the login", "detail": "The session cookie is valid, so the bank thinks it's you."})
+        steps.append({"title": "No token check", "detail": "Nothing proves the request came from the bank's own page, so the transfer goes through: 200."})
+        explanation = "The browser attached your cookie automatically, and the bank couldn't tell the request came from evil.example. 500 transferred."
+
+    return {
+        "cookieSent": cookie_sent,
+        "status": status,
+        "attackWorked": worked,
+        "request": request,
+        "steps": steps,
+        "explanation": explanation,
+    }
+
+
 # ---------------------------------------------------------------- JWT
 def b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()

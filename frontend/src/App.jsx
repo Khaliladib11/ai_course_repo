@@ -8,6 +8,7 @@ import Kdf from './concepts/Kdf.jsx'
 import Totp from './concepts/Totp.jsx'
 import SqlInjection from './concepts/SqlInjection.jsx'
 import Xss from './concepts/Xss.jsx'
+import Csrf from './concepts/Csrf.jsx'
 import Jwt from './concepts/Jwt.jsx'
 import Tls from './concepts/Tls.jsx'
 
@@ -23,6 +24,7 @@ const CONCEPTS = [
   { id: 'jwt', group: 'Authentication', icon: '🎫', title: 'JSON Web Tokens', tagline: 'Signed, not encrypted', C: Jwt },
   { id: 'sqli', group: 'Web Attacks', icon: '💉', title: 'SQL Injection', tagline: 'When data becomes code', C: SqlInjection },
   { id: 'xss', group: 'Web Attacks', icon: '</>', title: 'Cross-Site Scripting', tagline: 'Injecting scripts into other people’s pages', C: Xss },
+  { id: 'csrf', group: 'Web Attacks', icon: '🎣', title: 'Cross-Site Request Forgery', tagline: 'Another site sends requests as you', C: Csrf },
 ]
 
 export default function App() {
