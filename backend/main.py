@@ -92,21 +92,28 @@ class XorIn(BaseModel):
     key: str = Field(min_length=1, max_length=40)
 
 
+def show_byte(b: int) -> str:
+    """A printable ASCII byte as itself, anything else as \\xNN."""
+    return chr(b) if 0x20 <= b < 0x7F else f"\\x{b:02X}"
+
+
 @app.post("/api/xor")
 def xor(body: XorIn):
+    # XOR works on bytes, so encode first: a non-ASCII character becomes 2-4 rows.
+    text, key = body.text.encode("utf-8"), body.key.encode("utf-8")
     rows = []
-    for i, ch in enumerate(body.text):
-        k = body.key[i % len(body.key)]
-        x = ord(ch) ^ ord(k)
+    for i, ch in enumerate(text):
+        k = key[i % len(key)]
+        x = ch ^ k
         rows.append(
             {
-                "char": ch,
-                "keyChar": k,
-                "charBits": format(ord(ch), "08b")[-8:],
-                "keyBits": format(ord(k), "08b")[-8:],
-                "xorBits": format(x, "08b")[-8:],
+                "char": show_byte(ch),
+                "keyChar": show_byte(k),
+                "charBits": format(ch, "08b"),
+                "keyBits": format(k, "08b"),
+                "xorBits": format(x, "08b"),
                 "hex": format(x, "02x"),
-                "back": chr(x ^ ord(k)),
+                "back": show_byte(x ^ k),
             }
         )
     return {"rows": rows, "cipherHex": "".join(r["hex"] for r in rows)}
@@ -140,7 +147,10 @@ def rsa(body: RsaIn):
         raise HTTPException(400, f"message must be smaller than n = {n}")
     e = next((c for c in (65537, 257, 17, 5, 3) if c < phi and math.gcd(c, phi) == 1), None)
     if e is None:
-        e = next(c for c in range(3, phi, 2) if math.gcd(c, phi) == 1)
+        e = next((c for c in range(3, phi, 2) if math.gcd(c, phi) == 1), None)
+    if e is None:
+        # Only p, q = 2, 3 gets here: phi = 2 leaves no odd e with 1 < e < phi.
+        raise HTTPException(400, "These primes are too small: no valid public exponent exists")
     d = pow(e, -1, phi)
     c = pow(m, e, n)
     return {
@@ -404,7 +414,8 @@ def jwt_verify(body: JwtVerifyIn):
         raise HTTPException(400, "Header or payload is not valid base64url JSON")
     expected = b64url(hmac.new(body.secret.encode(), f"{h}.{p}".encode(), hashlib.sha256).digest())
     return {
-        "valid": hmac.compare_digest(expected, sig),
+        # compare_digest rejects non-ASCII str, so compare bytes instead.
+        "valid": hmac.compare_digest(expected.encode(), sig.encode("utf-8")),
         "header": header,
         "payload": payload,
         "providedSig": sig,

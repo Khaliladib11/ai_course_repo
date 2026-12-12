@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react'
 
-export async function api(path, body) {
-  const res = await fetch(`/api${path}`, body === undefined ? {} : {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  const data = await res.json()
+// GET when `body` is undefined, POST otherwise, unless `method` is given.
+export async function api(path, body, method) {
+  const opts = { method: method || (body === undefined ? 'GET' : 'POST') }
+  if (body !== undefined) {
+    opts.headers = { 'Content-Type': 'application/json' }
+    opts.body = JSON.stringify(body)
+  }
+  const res = await fetch(`/api${path}`, opts)
+  let data
+  try {
+    data = await res.json()
+  } catch {
+    // A plain-text 500 (or a proxy error page) isn't JSON.
+    throw new Error(res.ok ? 'The server sent a response that could not be read' : 'Something went wrong on the server')
+  }
   if (!res.ok) {
     const msg = typeof data.detail === 'string' ? data.detail : data.detail?.[0]?.msg || 'Request failed'
     throw new Error(msg)

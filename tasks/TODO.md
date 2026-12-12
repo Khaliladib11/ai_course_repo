@@ -34,7 +34,7 @@ Read [PLAN.md](PLAN.md) first: it has the decisions, the order and the rules for
 
 ## Phase 0: Foundation
 - [x] [Task 4](task4.md): Clean up the repository
-- [~] [Task 5](task5.md): Add tests and fix known bugs (needs 4)
+- [x] [Task 5](task5.md): Add tests and fix known bugs (needs 4)
 
 ## Phase 1: Concepts and UI
 - Tasks 1 and 2 above (need 5)
