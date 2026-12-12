@@ -1,0 +1,433 @@
+"""CyberLens backend: small, stateless endpoints that compute the real thing
+(hashes, ciphers, RSA, Diffie-Hellman, JWT...) so the frontend can visualize it.
+No database: everything lives in memory for the duration of a request."""
+
+import base64
+import hashlib
+import hmac
+import html
+import json
+import math
+import re
+import secrets
+from typing import Any, Dict, List, Optional
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+app = FastAPI(title="CyberLens API")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+def to_bits(hex_str: str) -> str:
+    return bin(int(hex_str, 16))[2:].zfill(len(hex_str) * 4)
+
+
+# ---------------------------------------------------------------- hashing
+class HashIn(BaseModel):
+    text: str = Field(max_length=2000)
+    compare: str = Field(default="", max_length=2000)
+
+
+@app.post("/api/hash")
+def hash_text(body: HashIn):
+    def digests(t: str) -> Dict[str, str]:
+        b = t.encode()
+        return {
+            "md5": hashlib.md5(b).hexdigest(),
+            "sha1": hashlib.sha1(b).hexdigest(),
+            "sha256": hashlib.sha256(b).hexdigest(),
+        }
+
+    a, b = digests(body.text), digests(body.compare)
+    bits_a, bits_b = to_bits(a["sha256"]), to_bits(b["sha256"])
+    diff = [x != y for x, y in zip(bits_a, bits_b)]
+    salted = []
+    for _ in range(2):
+        salt = secrets.token_hex(4)
+        salted.append({"salt": salt, "hash": hashlib.sha256((salt + body.text).encode()).hexdigest()})
+    return {
+        "a": a,
+        "b": b,
+        "bitsA": bits_a,
+        "bitsB": bits_b,
+        "diff": diff,
+        "changedBits": sum(diff),
+        "salted": salted,
+    }
+
+
+# ---------------------------------------------------------------- symmetric
+class CaesarIn(BaseModel):
+    text: str = Field(max_length=500)
+    shift: int = Field(ge=0, le=25)
+
+
+@app.post("/api/caesar")
+def caesar(body: CaesarIn):
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    shifted = alphabet[body.shift:] + alphabet[: body.shift]
+    out = []
+    for ch in body.text:
+        if ch.upper() in alphabet:
+            c = shifted[alphabet.index(ch.upper())]
+            out.append(c if ch.isupper() else c.lower())
+        else:
+            out.append(ch)
+    cipher = "".join(out)
+    # Frequency analysis: why Caesar is easy to break.
+    letters = [c for c in cipher.upper() if c in alphabet]
+    freq = {c: letters.count(c) for c in alphabet}
+    return {"plain": alphabet, "shifted": shifted, "result": cipher, "frequency": freq}
+
+
+class XorIn(BaseModel):
+    text: str = Field(max_length=40)
+    key: str = Field(min_length=1, max_length=40)
+
+
+@app.post("/api/xor")
+def xor(body: XorIn):
+    rows = []
+    for i, ch in enumerate(body.text):
+        k = body.key[i % len(body.key)]
+        x = ord(ch) ^ ord(k)
+        rows.append(
+            {
+                "char": ch,
+                "keyChar": k,
+                "charBits": format(ord(ch), "08b")[-8:],
+                "keyBits": format(ord(k), "08b")[-8:],
+                "xorBits": format(x, "08b")[-8:],
+                "hex": format(x, "02x"),
+                "back": chr(x ^ ord(k)),
+            }
+        )
+    return {"rows": rows, "cipherHex": "".join(r["hex"] for r in rows)}
+
+
+# ---------------------------------------------------------------- RSA
+def is_prime(n: int) -> bool:
+    if n < 2:
+        return False
+    for i in range(2, int(math.isqrt(n)) + 1):
+        if n % i == 0:
+            return False
+    return True
+
+
+class RsaIn(BaseModel):
+    p: int = Field(ge=2, le=10000)
+    q: int = Field(ge=2, le=10000)
+    message: int = Field(ge=0)
+
+
+@app.post("/api/rsa")
+def rsa(body: RsaIn):
+    p, q, m = body.p, body.q, body.message
+    if not (is_prime(p) and is_prime(q)):
+        raise HTTPException(400, "p and q must both be prime")
+    if p == q:
+        raise HTTPException(400, "p and q must be different primes")
+    n, phi = p * q, (p - 1) * (q - 1)
+    if m >= n:
+        raise HTTPException(400, f"message must be smaller than n = {n}")
+    e = next((c for c in (65537, 257, 17, 5, 3) if c < phi and math.gcd(c, phi) == 1), None)
+    if e is None:
+        e = next(c for c in range(3, phi, 2) if math.gcd(c, phi) == 1)
+    d = pow(e, -1, phi)
+    c = pow(m, e, n)
+    return {
+        "n": n,
+        "phi": phi,
+        "e": e,
+        "d": d,
+        "cipher": c,
+        "decrypted": pow(c, d, n),
+        "signature": pow(m, d, n),
+        "signatureCheck": pow(pow(m, d, n), e, n),
+        "steps": [
+            {"title": "Pick two secret primes", "math": f"p = {p}, q = {q}"},
+            {"title": "Public modulus", "math": f"n = p × q = {n}"},
+            {"title": "Euler's totient", "math": f"φ(n) = (p−1)(q−1) = {phi}"},
+            {"title": "Public exponent", "math": f"e = {e}   (gcd(e, φ) = 1)"},
+            {"title": "Private exponent", "math": f"d = e⁻¹ mod φ = {d}   (e·d mod φ = {(e * d) % phi})"},
+            {"title": "Encrypt with PUBLIC key", "math": f"c = mᵉ mod n = {m}^{e} mod {n} = {c}"},
+            {"title": "Decrypt with PRIVATE key", "math": f"m = cᵈ mod n = {c}^{d} mod {n} = {pow(c, d, n)}"},
+        ],
+    }
+
+
+# ---------------------------------------------------------------- Diffie-Hellman
+class DhIn(BaseModel):
+    p: int = Field(ge=5, le=100000)
+    g: int = Field(ge=2, le=1000)
+    a: int = Field(ge=1, le=10000)
+    b: int = Field(ge=1, le=10000)
+
+
+@app.post("/api/dh")
+def diffie_hellman(body: DhIn):
+    if not is_prime(body.p):
+        raise HTTPException(400, "p must be prime")
+    A = pow(body.g, body.a, body.p)
+    B = pow(body.g, body.b, body.p)
+    return {
+        "A": A,
+        "B": B,
+        "aliceSecret": pow(B, body.a, body.p),
+        "bobSecret": pow(A, body.b, body.p),
+    }
+
+
+# ---------------------------------------------------------------- passwords
+COMMON = {
+    "123456", "password", "123456789", "12345678", "qwerty", "abc123", "111111",
+    "password1", "iloveyou", "admin", "welcome", "letmein", "monkey", "dragon",
+    "football", "sunshine", "princess", "qwerty123", "000000", "passw0rd",
+}
+
+
+class PasswordIn(BaseModel):
+    password: str = Field(max_length=128)
+
+
+@app.post("/api/password")
+def password_strength(body: PasswordIn):
+    pw = body.password
+    pools = [
+        ("lowercase a-z", r"[a-z]", 26),
+        ("uppercase A-Z", r"[A-Z]", 26),
+        ("digits 0-9", r"[0-9]", 10),
+        ("symbols", r"[^a-zA-Z0-9]", 33),
+    ]
+    used = [{"name": n, "size": s, "used": bool(re.search(rx, pw))} for n, rx, s in pools]
+    charset = sum(p["size"] for p in used if p["used"])
+    entropy = len(pw) * math.log2(charset) if charset else 0.0
+    is_common = pw.lower() in COMMON
+    if is_common:
+        entropy = min(entropy, 5.0)
+    if re.search(r"(.)\1\1", pw):
+        entropy *= 0.8
+    guesses = 2 ** entropy / 2  # on average the attacker finds it halfway through
+    attackers = [
+        {"name": "Online login (rate limited)", "rate": 10},
+        {"name": "Laptop GPU, fast hash", "rate": 1e9},
+        {"name": "GPU cluster, fast hash", "rate": 1e12},
+        {"name": "GPU cluster, bcrypt", "rate": 1e5},
+    ]
+    for a in attackers:
+        a["seconds"] = guesses / a["rate"]
+    score = 0 if is_common else min(4, int(entropy // 20))
+    return {
+        "length": len(pw),
+        "pools": used,
+        "charset": charset,
+        "entropy": round(entropy, 1),
+        "isCommon": is_common,
+        "score": score,
+        "attackers": attackers,
+    }
+
+
+# ---------------------------------------------------------------- SQL injection
+FAKE_USERS = [
+    {"id": 1, "username": "admin", "password": "S3cure!Admin", "role": "admin"},
+    {"id": 2, "username": "alice", "password": "wonderland", "role": "user"},
+    {"id": 3, "username": "bob", "password": "builder42", "role": "user"},
+]
+
+
+class SqliIn(BaseModel):
+    username: str = Field(max_length=200)
+    password: str = Field(max_length=200)
+    mode: str = Field(pattern="^(vulnerable|safe)$")
+
+
+def classify_query(parts: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    """Walk the concatenated query char by char, tracking whether we're inside a
+    string literal. User-supplied characters that land OUTSIDE a literal are
+    being executed as SQL code: that's the injection."""
+    chars = []
+    for part in parts:
+        chars += [(c, part["user"]) for c in part["text"]]
+    out: List[Dict[str, str]] = []
+    in_str, in_comment = False, False
+    i = 0
+    while i < len(chars):
+        c, from_user = chars[i]
+        if in_comment:
+            kind = "comment"
+        elif c == "'":
+            kind = "injected" if from_user else "sql"
+            in_str = not in_str
+        elif in_str:
+            kind = "data"
+        elif c == "-" and i + 1 < len(chars) and chars[i + 1][0] == "-":
+            in_comment = True
+            kind = "comment"
+        else:
+            kind = "injected" if from_user else "sql"
+        if out and out[-1]["type"] == kind:
+            out[-1]["text"] += c
+        else:
+            out.append({"type": kind, "text": c})
+        i += 1
+    return out
+
+
+@app.post("/api/sqli")
+def sqli(body: SqliIn):
+    u, p = body.username, body.password
+    if body.mode == "safe":
+        rows = [x for x in FAKE_USERS if x["username"] == u and x["password"] == p]
+        return {
+            "query": "SELECT * FROM users WHERE username = ? AND password = ?",
+            "segments": [
+                {"type": "sql", "text": "SELECT * FROM users WHERE username = "},
+                {"type": "param", "text": "?"},
+                {"type": "sql", "text": " AND password = "},
+                {"type": "param", "text": "?"},
+            ],
+            "params": [u, p],
+            "rows": rows,
+            "injected": False,
+            "explanation": "The query shape is fixed before user input arrives. Input is sent "
+            "separately as data, so quotes and dashes are just characters to compare.",
+        }
+
+    parts = [
+        {"text": "SELECT * FROM users WHERE username = '", "user": False},
+        {"text": u, "user": True},
+        {"text": "' AND password = '", "user": False},
+        {"text": p, "user": True},
+        {"text": "'", "user": False},
+    ]
+    query = "".join(x["text"] for x in parts)
+    segments = classify_query(parts)
+    injected = any(s["type"] == "injected" for s in segments)
+    unbalanced = query.split("--")[0].count("'") % 2 == 1
+
+    effective = "".join(s["text"] for s in segments if s["type"] != "comment")
+    tautology = re.search(r"\bor\b\s*('?)(\w+)\1\s*=\s*\1\2\1", effective, re.I)
+    if not injected:
+        rows = [x for x in FAKE_USERS if x["username"] == u and x["password"] == p]
+        explanation = "No quote escaped the string, so the input stayed as data."
+    elif tautology:
+        rows = list(FAKE_USERS)
+        explanation = f"{tautology.group(0).strip()} is always true, so the WHERE clause matches every row."
+    elif any(s["type"] == "comment" for s in segments):
+        m = re.match(r"SELECT \* FROM users WHERE username = '([^']*)'", effective)
+        name = m.group(1) if m else ""
+        rows = [x for x in FAKE_USERS if x["username"] == name]
+        explanation = "'--' starts a SQL comment, so the password check was deleted from the query."
+    elif unbalanced:
+        rows = []
+        explanation = "Syntax error: the stray quote broke the query. Errors like this tell attackers the input reaches SQL."
+    else:
+        rows = []
+        explanation = "Input escaped the string, but this payload didn't change which rows match."
+    return {"query": query, "segments": segments, "rows": rows, "injected": injected, "explanation": explanation}
+
+
+# ---------------------------------------------------------------- XSS
+class XssIn(BaseModel):
+    comment: str = Field(max_length=500)
+
+
+@app.post("/api/xss")
+def xss(body: XssIn):
+    c = body.comment
+    findings = []
+    checks = [
+        (r"<\s*script", "<script> tag: runs JavaScript directly"),
+        (r"\bon\w+\s*=", "Event handler attribute (onerror, onload, onclick…) runs JavaScript"),
+        (r"javascript\s*:", "javascript: URL runs code when clicked"),
+        (r"<\s*(iframe|object|embed)", "Embeds another document or plugin"),
+        (r"<\s*\w+", "HTML tag: the browser will parse it as markup"),
+    ]
+    for rx, label in checks:
+        if re.search(rx, c, re.I):
+            findings.append(label)
+    return {
+        "unsafeHtml": f"<div class=\"comment\">{c}</div>",
+        "escapedHtml": f"<div class=\"comment\">{html.escape(c)}</div>",
+        "escapedText": html.escape(c),
+        "findings": findings,
+    }
+
+
+# ---------------------------------------------------------------- JWT
+def b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def b64url_decode(s: str) -> bytes:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+class JwtSignIn(BaseModel):
+    payload: Dict[str, Any]
+    secret: str = Field(min_length=1, max_length=200)
+
+
+@app.post("/api/jwt/sign")
+def jwt_sign(body: JwtSignIn):
+    header = {"alg": "HS256", "typ": "JWT"}
+    h = b64url(json.dumps(header, separators=(",", ":")).encode())
+    p = b64url(json.dumps(body.payload, separators=(",", ":")).encode())
+    sig = b64url(hmac.new(body.secret.encode(), f"{h}.{p}".encode(), hashlib.sha256).digest())
+    return {"token": f"{h}.{p}.{sig}", "header": header, "payload": body.payload}
+
+
+class JwtVerifyIn(BaseModel):
+    token: str = Field(max_length=5000)
+    secret: str = Field(min_length=1, max_length=200)
+
+
+@app.post("/api/jwt/verify")
+def jwt_verify(body: JwtVerifyIn):
+    parts = body.token.strip().split(".")
+    if len(parts) != 3:
+        raise HTTPException(400, "A JWT has exactly three dot-separated parts")
+    h, p, sig = parts
+    try:
+        header = json.loads(b64url_decode(h))
+        payload = json.loads(b64url_decode(p))
+    except Exception:
+        raise HTTPException(400, "Header or payload is not valid base64url JSON")
+    expected = b64url(hmac.new(body.secret.encode(), f"{h}.{p}".encode(), hashlib.sha256).digest())
+    return {
+        "valid": hmac.compare_digest(expected, sig),
+        "header": header,
+        "payload": payload,
+        "providedSig": sig,
+        "expectedSig": expected,
+    }
+
+
+# ---------------------------------------------------------------- TLS handshake (content)
+@app.get("/api/tls")
+def tls_steps():
+    return {
+        "steps": [
+            {"from": "client", "label": "ClientHello", "detail": "Supported TLS versions & cipher suites, a random nonce, and the client's key share (ephemeral Diffie-Hellman public value).", "phase": "hello"},
+            {"from": "server", "label": "ServerHello", "detail": "Chosen cipher suite and the server's own key share. Both sides can now compute the same shared secret; everything after this is encrypted.", "phase": "hello"},
+            {"from": "server", "label": "Certificate", "detail": "The server's certificate: its public key, signed by a Certificate Authority the browser already trusts.", "phase": "auth"},
+            {"from": "server", "label": "CertificateVerify", "detail": "A signature over the handshake made with the server's private key: proof it really owns the certificate.", "phase": "auth"},
+            {"from": "server", "label": "Finished", "detail": "A MAC over the whole handshake so nobody tampered with it.", "phase": "auth"},
+            {"from": "client", "label": "Finished", "detail": "Client confirms the same. Handshake done in one round trip (TLS 1.3).", "phase": "auth"},
+            {"from": "client", "label": "Application Data 🔒", "detail": "HTTP requests now travel encrypted with fast symmetric keys (e.g. AES-GCM) derived from the shared secret.", "phase": "data"},
+        ]
+    }
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True}

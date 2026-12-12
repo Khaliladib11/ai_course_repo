@@ -1,0 +1,62 @@
+import { useState } from 'react'
+import Hashing from './concepts/Hashing.jsx'
+import Symmetric from './concepts/Symmetric.jsx'
+import Rsa from './concepts/Rsa.jsx'
+import DiffieHellman from './concepts/DiffieHellman.jsx'
+import Passwords from './concepts/Passwords.jsx'
+import SqlInjection from './concepts/SqlInjection.jsx'
+import Xss from './concepts/Xss.jsx'
+import Jwt from './concepts/Jwt.jsx'
+import Tls from './concepts/Tls.jsx'
+
+const CONCEPTS = [
+  { id: 'hash', group: 'Cryptography', icon: '#', title: 'Hashing', tagline: 'One-way fingerprints & the avalanche effect', C: Hashing },
+  { id: 'sym', group: 'Cryptography', icon: '⇄', title: 'Symmetric Encryption', tagline: 'One shared key locks and unlocks', C: Symmetric },
+  { id: 'rsa', group: 'Cryptography', icon: '🔑', title: 'RSA (Public Key)', tagline: 'A lock anyone can close, only you can open', C: Rsa },
+  { id: 'dh', group: 'Cryptography', icon: '🎨', title: 'Diffie-Hellman', tagline: 'Agreeing on a secret in public', C: DiffieHellman },
+  { id: 'tls', group: 'Cryptography', icon: '🔒', title: 'TLS Handshake', tagline: 'What happens when you see the padlock', C: Tls },
+  { id: 'pw', group: 'Authentication', icon: '⏱', title: 'Password Strength', tagline: 'Entropy and time-to-crack', C: Passwords },
+  { id: 'jwt', group: 'Authentication', icon: '🎫', title: 'JSON Web Tokens', tagline: 'Signed, not encrypted', C: Jwt },
+  { id: 'sqli', group: 'Web Attacks', icon: '💉', title: 'SQL Injection', tagline: 'When data becomes code', C: SqlInjection },
+  { id: 'xss', group: 'Web Attacks', icon: '</>', title: 'Cross-Site Scripting', tagline: 'Injecting scripts into other people’s pages', C: Xss },
+]
+
+export default function App() {
+  const [active, setActive] = useState(CONCEPTS[0].id)
+  const current = CONCEPTS.find(c => c.id === active)
+  const groups = [...new Set(CONCEPTS.map(c => c.group))]
+
+  return (
+    <div className="layout">
+      <aside className="sidebar">
+        <div className="brand">
+          <span className="brand-mark">◉</span> CyberLens
+        </div>
+        <p className="brand-sub">Security concepts, visualized</p>
+        {groups.map(g => (
+          <div key={g} className="nav-group">
+            <div className="nav-group-title">{g}</div>
+            {CONCEPTS.filter(c => c.group === g).map(c => (
+              <button
+                key={c.id}
+                className={`nav-item ${c.id === active ? 'active' : ''}`}
+                onClick={() => setActive(c.id)}
+              >
+                <span className="nav-icon">{c.icon}</span>
+                {c.title}
+              </button>
+            ))}
+          </div>
+        ))}
+      </aside>
+      <main className="content">
+        <header className="page-head">
+          <div className="eyebrow">{current.group}</div>
+          <h1>{current.title}</h1>
+          <p className="tagline">{current.tagline}</p>
+        </header>
+        <current.C key={current.id} />
+      </main>
+    </div>
+  )
+}

@@ -1,0 +1,27 @@
+# TODO
+
+## [ ] Task 1: Backend: key-stretching endpoint ([task1.md](task1.md))
+**Goal:** Add `POST /api/kdf`, which compares a fast SHA-256 hash with slow PBKDF2 hashing, to show why password hashes should be slow.
+- [ ] Add the request model (password, iterations from 1 to 1,000,000, optional hex salt)
+- [ ] Compute SHA-256 and PBKDF2 using only the standard library, and time both
+- [ ] Return the salt, both hashes, the timings, the slowdown and the attacker guess rates
+- [ ] Return a 400 response for an invalid salt and a 422 response for iterations out of range
+- [ ] Test it with curl and check it appears at `/docs`
+
+## [ ] Task 2: Frontend: make the UI look better ([task2.md](task2.md))
+**Goal:** Make the visuals and usability better without changing what each concept teaches (plain CSS and React, no UI library).
+- [ ] Check every page at desktop width and at 400px wide, and list what's broken
+- [ ] Make fonts and spacing consistent
+- [ ] Improve navigation: highlight the active page, add a sidebar for mobile, a link for each concept and "Next concept →"
+- [ ] Add loading and error states, and stop the layout jumping when data arrives
+- [ ] Add small animations that respect `prefers-reduced-motion`
+- [ ] Improve accessibility: contrast, focus rings, keyboard support, and meaning not shown by colour alone
+- [ ] Take before and after screenshots and make sure `npm run build` passes
+
+## [ ] Task 3: Research: deployment ([task3.md](task3.md))
+**Goal:** Research and recommend how to deploy CyberLens, without deploying anything, and write the results in `task3-findings.md`.
+- [ ] Compare the options: one container, frontend and backend hosted separately, and serverless
+- [ ] Compare 2 or 3 hosting platforms for each option (cost, cold starts, HTTPS, deploy from Git)
+- [ ] Cover production concerns: CORS, rate limiting, request size limits, security headers and CSP, health check, logging
+- [ ] Sketch a CI/CD setup (GitHub Actions)
+- [ ] Write the recommendation and the list of code changes it needs

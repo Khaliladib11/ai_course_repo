@@ -1,0 +1,39 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run dev)",
+      "Bash(npm run build)",
+      "Bash(npm install)",
+      "Bash(.venv/bin/uvicorn main:app:*)",
+      "Bash(.venv/bin/pip install -r requirements.txt)",
+      "Bash(curl -s localhost:8000/api/*)",
+      "Bash(git status)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Edit(frontend/src/**)",
+      "Edit(backend/main.py)",
+      "Edit(tasks/**)",
+      "Bash(ls *)"
+    ],
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Edit(frontend/node_modules/**)",
+      "Edit(backend/.venv/**)",
+      "Edit(frontend/dist/**)",
+      "Bash(rm -rf:*)",
+      "Bash(sudo:*)",
+      "Bash(curl * | sh)",
+      "WebFetch"
+    ],
+    "ask": [
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(npm install *)",
+      "Edit(frontend/package.json)",
+      "Edit(backend/requirements.txt)",
+      "Edit(CLAUDE.md)"
+    ],
+    "defaultMode": "default"
+  }
+}
