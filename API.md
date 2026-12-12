@@ -88,6 +88,8 @@ In the example responses below, whitespace is added for readability and `… (tr
 | GET | [`/api/tls`](#get-apitls) | Static list of TLS 1.3 handshake steps |
 | GET | [`/api/games/caesar`](#get-apigamescaesar) | Caesar Cracker levels (no answers) |
 | POST | [`/api/games/caesar/check`](#post-apigamescaesarcheck) | Check a Caesar Cracker shift |
+| GET | [`/api/games/rsa`](#get-apigamesrsa) | Break the Key levels (no factors or PIN) |
+| POST | [`/api/games/rsa/check`](#post-apigamesrsacheck) | Check a Break the Key factor |
 | GET | [`/api/quiz`](#get-apiquiz) | Random quiz questions, without answers |
 | GET | [`/api/quiz/topics`](#get-apiquiztopics) | Concepts that have quiz questions |
 | POST | [`/api/quiz/check`](#post-apiquizcheck) | Check one quiz answer |
@@ -991,6 +993,85 @@ curl -s http://127.0.0.1:8000/api/quiz/check -H 'Content-Type: application/json'
 |---|---|---|
 | 404 | `Unknown level` | `level` is within limits but no such level exists |
 | 404 | `Unknown question` | No question has this `questionId` |
+
+## GET /api/games/rsa
+
+Lists the Break the Key levels: an RSA public key and an encrypted PIN for each. It **never contains the answers**: no `p`, `q`, `d` or PIN.
+
+**Request:** no parameters.
+
+**Response:** `levels` (object[]), each with:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `level` | integer | Level number, 1 to 3 |
+| `n` | integer | Public modulus, the product of two secret primes |
+| `e` | integer | Public exponent |
+| `cipher` | integer | The PIN, encrypted as `PIN^e mod n` |
+
+**Example**
+
+```bash
+curl -s http://127.0.0.1:8000/api/games/rsa
+```
+
+```json
+{
+  "levels": [
+    {"level": 1, "n": 33, "e": 17, "cipher": 28},
+    "… (trimmed)"
+  ]
+}
+```
+
+**Domain errors:** none.
+
+## POST /api/games/rsa/check
+
+Checks the player's factor of `n` for one level. Either prime is accepted; `n` itself is not. A wrong answer's `explanation` is a hint (the remainder), never the solution.
+
+**Request**
+
+| Field | Type | Required / default | Limits |
+|---|---|---|---|
+| `level` | integer | required | 1 to 100 |
+| `factor` | integer | required | 2 to 100,000,000 |
+
+**Response**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `correct` | boolean | Whether `1 < factor < n` and `n % factor == 0` |
+| `explanation` | string | Why it worked, or a hint if it didn't |
+| `p`, `q` | integer | The two primes; only when `correct` is `true` |
+| `phi` | integer | `(p - 1)(q - 1)`; only when `correct` is `true` |
+| `d` | integer | Private exponent, `e⁻¹ mod phi`; only when `correct` is `true` |
+| `message` | integer | The decrypted PIN, `cipher^d mod n`; only when `correct` is `true` |
+
+**Example**
+
+```bash
+curl -s http://127.0.0.1:8000/api/games/rsa/check -H 'Content-Type: application/json' \
+  -d '{"level":1,"factor":3}'
+```
+
+```json
+{
+  "correct": true,
+  "explanation": "3 × 11 = 33. With both primes you can compute φ(n), then the private key d, and decrypt the PIN.",
+  "p": 3,
+  "q": 11,
+  "phi": 20,
+  "d": 13,
+  "message": 7
+}
+```
+
+**Errors**
+
+| Status | `detail` | When |
+|---|---|---|
+| 404 | `Unknown level` | `level` is within limits but no such level exists |
 
 ## GET /api/health
 
