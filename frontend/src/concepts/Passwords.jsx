@@ -1,17 +1,6 @@
 import { useState } from 'react'
 import { useApi } from '../api.js'
-
-function human(sec) {
-  if (sec < 1) return 'instantly'
-  const units = [['years', 31557600], ['days', 86400], ['hours', 3600], ['minutes', 60], ['seconds', 1]]
-  if (sec > 31557600 * 1e9) return 'billions of years+'
-  for (const [name, s] of units) {
-    if (sec >= s) {
-      const v = sec / s
-      return `${v >= 1e6 ? v.toExponential(1) : v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(1)} ${name}`
-    }
-  }
-}
+import { human } from '../format.js'
 
 const LEVELS = [
   { label: 'Very weak', color: '#ff6b81' },

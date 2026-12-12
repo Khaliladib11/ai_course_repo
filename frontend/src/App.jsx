@@ -4,6 +4,7 @@ import Symmetric from './concepts/Symmetric.jsx'
 import Rsa from './concepts/Rsa.jsx'
 import DiffieHellman from './concepts/DiffieHellman.jsx'
 import Passwords from './concepts/Passwords.jsx'
+import Kdf from './concepts/Kdf.jsx'
 import SqlInjection from './concepts/SqlInjection.jsx'
 import Xss from './concepts/Xss.jsx'
 import Jwt from './concepts/Jwt.jsx'
@@ -16,6 +17,7 @@ const CONCEPTS = [
   { id: 'dh', group: 'Cryptography', icon: '🎨', title: 'Diffie-Hellman', tagline: 'Agreeing on a secret in public', C: DiffieHellman },
   { id: 'tls', group: 'Cryptography', icon: '🔒', title: 'TLS Handshake', tagline: 'What happens when you see the padlock', C: Tls },
   { id: 'pw', group: 'Authentication', icon: '⏱', title: 'Password Strength', tagline: 'Entropy and time-to-crack', C: Passwords },
+  { id: 'kdf', group: 'Authentication', icon: '🐢', title: 'Key Stretching', tagline: 'Slow hashes on purpose', C: Kdf },
   { id: 'jwt', group: 'Authentication', icon: '🎫', title: 'JSON Web Tokens', tagline: 'Signed, not encrypted', C: Jwt },
   { id: 'sqli', group: 'Web Attacks', icon: '💉', title: 'SQL Injection', tagline: 'When data becomes code', C: SqlInjection },
   { id: 'xss', group: 'Web Attacks', icon: '</>', title: 'Cross-Site Scripting', tagline: 'Injecting scripts into other people’s pages', C: Xss },
