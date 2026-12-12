@@ -84,3 +84,47 @@ def caesar_check(body: CaesarCheckIn):
         "correct": False,
         "explanation": "Not readable yet. Find the most common letter in the ciphertext: it probably stands for E.",
     }
+
+
+# ---------------------------------------------------------------- Break the Key
+# The player is Eve: factor n to rebuild the private key and read the PIN.
+RSA_LEVELS = [
+    {"level": 1, "n": 33, "e": 17, "cipher": 28,
+     "p": 3, "q": 11, "message": 7},
+    {"level": 2, "n": 3233, "e": 257, "cipher": 1512,
+     "p": 61, "q": 53, "message": 1234},
+    {"level": 3, "n": 54173879, "e": 65537, "cipher": 51792537,
+     "p": 7919, "q": 6841, "message": 20251234},
+]
+RSA_SECRET = ("p", "q", "message")
+
+
+class RsaCheckIn(BaseModel):
+    level: int = LEVEL_FIELD
+    factor: int = Field(ge=2, le=100_000_000)
+
+
+@router.get("/rsa")
+def rsa_levels():
+    return public_levels(RSA_LEVELS, RSA_SECRET)
+
+
+@router.post("/rsa/check")
+def rsa_check(body: RsaCheckIn):
+    lv = find_level(RSA_LEVELS, body.level)
+    n, f = lv["n"], body.factor
+    if 1 < f < n and n % f == 0:
+        phi = (lv["p"] - 1) * (lv["q"] - 1)
+        d = pow(lv["e"], -1, phi)
+        return {
+            "correct": True,
+            "explanation": f"{f} × {n // f} = {n}. With both primes you can compute φ(n), "
+                           "then the private key d, and decrypt the PIN.",
+            "p": lv["p"], "q": lv["q"], "phi": phi, "d": d,
+            "message": pow(lv["cipher"], d, n),
+        }
+    if f >= n:
+        hint = f"A factor of n must be smaller than n itself ({n})."
+    else:
+        hint = f"{n} ÷ {f} leaves a remainder of {n % f}, so {f} isn't a factor. Try another number."
+    return {"correct": False, "explanation": hint}

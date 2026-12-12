@@ -12,6 +12,7 @@ import Csrf from './concepts/Csrf.jsx'
 import Jwt from './concepts/Jwt.jsx'
 import Tls from './concepts/Tls.jsx'
 import CaesarCracker from './games/CaesarCracker.jsx'
+import BreakTheKey from './games/BreakTheKey.jsx'
 import Player from './Player.jsx'
 import Quiz from './quiz/Quiz.jsx'
 
@@ -29,6 +30,7 @@ const CONCEPTS = [
   { id: 'xss', group: 'Web Attacks', icon: '</>', title: 'Cross-Site Scripting', tagline: 'Injecting scripts into other people’s pages', C: Xss },
   { id: 'csrf', group: 'Web Attacks', icon: '🎣', title: 'Cross-Site Request Forgery', tagline: 'Another site sends requests as you', C: Csrf },
   { id: 'caesar-game', group: 'Games', icon: '🕵', title: 'Caesar Cracker', tagline: 'Break a cipher with letter frequencies', C: CaesarCracker },
+  { id: 'rsa-game', group: 'Games', icon: '🗝', title: 'Break the Key', tagline: 'Play Eve: factor n to read the PIN', C: BreakTheKey },
   { id: 'quiz', group: 'Test yourself', icon: '?', title: 'Final Quiz', tagline: 'Ten questions, and what to revisit', C: Quiz },
 ]
 
