@@ -76,6 +76,7 @@ In the example responses below, whitespace is added for readability and `… (tr
 | POST | [`/api/rsa`](#post-apirsa) | RSA key generation, encryption and signing |
 | POST | [`/api/dh`](#post-apidh) | Diffie-Hellman key exchange |
 | POST | [`/api/password`](#post-apipassword) | Password entropy and crack-time estimates |
+| POST | [`/api/kdf`](#post-apikdf) | Fast SHA-256 vs slow PBKDF2: why password hashes should be slow |
 | POST | [`/api/sqli`](#post-apisqli) | Simulated SQL injection on a login query |
 | POST | [`/api/xss`](#post-apixss) | Unsafe and escaped HTML for a comment |
 | POST | [`/api/jwt/sign`](#post-apijwtsign) | Create an HS256 JWT |
@@ -394,6 +395,56 @@ curl -s http://127.0.0.1:8000/api/password -H 'Content-Type: application/json' \
 ```
 
 **Domain errors:** none.
+
+## POST /api/kdf
+
+Hashes `password` two ways with the same salt: one fast SHA-256 and PBKDF2-SHA256 with `iterations` rounds. It times both, to show what key stretching costs a defender compared with an attacker.
+
+**Request**
+
+| Field | Type | Required / default | Limits |
+|---|---|---|---|
+| `password` | string | required | 1 to 64 characters |
+| `iterations` | integer | required | 1 to 1,000,000 (the cap keeps one request well under a second) |
+| `salt` | string | optional; 16 random bytes if missing | hex, max 64 characters |
+
+**Response**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `salt` | string | The salt used, in hex |
+| `sha256` | object | `hash`: SHA-256 of salt + password. `ms`: time for one hash (the average of 1,000) |
+| `pbkdf2` | object | `hash`, `iterations`, and `ms`: the time for the whole PBKDF2 run |
+| `slowdown` | integer | `pbkdf2.ms` divided by `sha256.ms`, which grows with `iterations` |
+| `attacker` | object[] | `name`, `guessesPerSecFast` and `guessesPerSecSlow` (the fast rate divided by `iterations`) |
+
+Timings vary between runs and machines. The same password, salt and iterations always give the same hashes.
+
+**Example**
+
+```bash
+curl -s http://127.0.0.1:8000/api/kdf -H 'Content-Type: application/json' \
+  -d '{"password":"hunter2","iterations":100000}'
+```
+
+```json
+{
+  "salt": "ab66ab10a9400054bf031019bc7207a9",
+  "sha256": {"hash": "d06a61e1… (trimmed)", "ms": 0.000396},
+  "pbkdf2": {"hash": "4c71945f… (trimmed)", "iterations": 100000, "ms": 31.07},
+  "slowdown": 78434,
+  "attacker": [
+    {"name": "Laptop GPU", "guessesPerSecFast": 1000000000.0, "guessesPerSecSlow": 10000.0},
+    "… (trimmed)"
+  ]
+}
+```
+
+**Domain errors (400)**
+
+| `detail` | When |
+|---|---|
+| `salt must be a hex string, like 9f3a0c` | `salt` is empty, has an odd length, or contains non-hex characters |
 
 ## POST /api/sqli
 
