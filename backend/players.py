@@ -144,3 +144,42 @@ def delete_me(
         COOKIE_NAME, path="/", httponly=True, samesite="lax", secure=cookie_secure()
     )
     return {"player": None}
+
+
+LEADERBOARD_SIZE = 20
+
+
+@router.get("/api/leaderboard")
+def leaderboard(
+    player: Optional[sqlite3.Row] = Depends(current_player),
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    """Top players by their best finished quiz attempt (task 16).
+
+    Order: highest score, then shortest time, then earliest finish. Unfinished
+    attempts have no score and never count. Only nicknames leave the server."""
+    rows = conn.execute(
+        "WITH ranked AS ("
+        "  SELECT player_id, score, finished_at - started_at AS seconds, finished_at,"
+        "    ROW_NUMBER() OVER (PARTITION BY player_id"
+        "      ORDER BY score DESC, finished_at - started_at ASC, finished_at ASC, id ASC) AS n"
+        "  FROM quiz_attempts WHERE finished_at IS NOT NULL AND score IS NOT NULL"
+        ")"
+        " SELECT p.id, p.nickname, r.score, r.seconds FROM ranked r"
+        " JOIN players p ON p.id = r.player_id WHERE r.n = 1"
+        " ORDER BY r.score DESC, r.seconds ASC, r.finished_at ASC, p.id ASC LIMIT ?",
+        (LEADERBOARD_SIZE,),
+    ).fetchall()
+    me = player["id"] if player else None
+    return {
+        "leaders": [
+            {
+                "rank": i + 1,
+                "nickname": r["nickname"],
+                "score": r["score"],
+                "seconds": r["seconds"],
+                "isMe": r["id"] == me,
+            }
+            for i, r in enumerate(rows)
+        ]
+    }

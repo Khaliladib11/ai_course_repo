@@ -32,6 +32,11 @@ export default function Quiz({ onNavigate, concepts = [] }) {
   const [results, setResults] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  // Ranked attempt (only for the full quiz with a player): { id, previousBest, score }
+  const [attempt, setAttempt] = useState(null)
+  const [hasPlayer, setHasPlayer] = useState(null)
+
+  useEffect(() => { api('/me').then(d => setHasPlayer(!!d.player)).catch(() => setHasPlayer(false)) }, [])
 
   const headingRef = useRef(null)
   const nextRef = useRef(null)
@@ -47,7 +52,11 @@ export default function Quiz({ onNavigate, concepts = [] }) {
     setError(null)
     try {
       const query = chosen.length ? `&concepts=${chosen.map(encodeURIComponent).join(',')}` : ''
-      const d = await api(`/quiz?count=${FULL}${query}`)
+      // The full quiz is ranked when there's a player; topic practice never is.
+      const me = chosen.length ? false : !!(await api('/me')).player
+      setHasPlayer(h => (chosen.length ? h : me))
+      const d = me ? await api('/quiz/attempts', {}) : await api(`/quiz?count=${FULL}${query}`)
+      setAttempt(me ? { id: d.attemptId, previousBest: d.previousBest, score: null } : null)
       setQuestions(d.questions)
       setResults([])
       setIndex(0)
@@ -65,7 +74,9 @@ export default function Quiz({ onNavigate, concepts = [] }) {
     setBusy(true)
     setError(null)
     try {
-      const r = await api('/quiz/check', { questionId: q.id, choice })
+      const body = { questionId: q.id, choice }
+      const r = attempt ? await api(`/quiz/attempts/${attempt.id}/answers`, body) : await api('/quiz/check', body)
+      if (r.finished) setAttempt(a => ({ ...a, score: r.score }))
       setResults(rs => { const next = [...rs]; next[index] = { ...r, question: q.question, options: q.options }; return next })
     } catch (e) {
       setError(e.message)
@@ -92,6 +103,11 @@ export default function Quiz({ onNavigate, concepts = [] }) {
             the end you get a score per topic and a list of <b>what to revisit</b>.
           </p>
           <button className="btn primary" onClick={() => start([])} disabled={busy}>Start the full quiz</button>
+          {hasPlayer === false && (
+            <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>
+              <b>Save your progress</b> to join the leaderboard.
+            </p>
+          )}
         </div>
         <div className="card">
           <h3><span className="num">2</span>Or pick your topics</h3>
@@ -127,6 +143,14 @@ export default function Quiz({ onNavigate, concepts = [] }) {
           <p className="explain">
             {s.correct === s.total ? 'A perfect score. Nice work!' : <>Look at the topics below with the <b>lowest</b> bars first.</>}
           </p>
+          {attempt && (
+            <p className="explain">
+              {attempt.previousBest
+                ? <>Your previous best: <b>{attempt.previousBest.score} / {FULL}</b> in {attempt.previousBest.seconds}s.</>
+                : <>This is your <b>first ranked</b> score.</>}
+              {onNavigate && <> <button className="btn" onClick={() => onNavigate('leaderboard')}>See the leaderboard →</button></>}
+            </p>
+          )}
           {s.byConcept.map(c => (
             <div key={c.concept} className="quiz-topic">
               <div className="kv"><span>{title(c.concept)}</span><span className="v">{c.correct} / {c.total}</span></div>

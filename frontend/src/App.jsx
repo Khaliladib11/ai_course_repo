@@ -17,6 +17,7 @@ import Player from './Player.jsx'
 import Quiz from './quiz/Quiz.jsx'
 import PhishOrLegit from './games/PhishOrLegit.jsx'
 import SqlEscape from './games/SqlEscape.jsx'
+import Leaderboard from './quiz/Leaderboard.jsx'
 
 const CONCEPTS = [
   { id: 'hash', group: 'Cryptography', icon: '#', title: 'Hashing', tagline: 'One-way fingerprints & the avalanche effect', C: Hashing },
@@ -36,6 +37,7 @@ const CONCEPTS = [
   { id: 'phish-game', group: 'Games', icon: '📨', title: 'Phish or Legit?', tagline: 'Check the sender, the link and the request', C: PhishOrLegit },
   { id: 'sqli-game', group: 'Games', icon: '🚪', title: 'SQL Injection Escape Room', tagline: 'Break into a fake login, then pick the fix', C: SqlEscape },
   { id: 'quiz', group: 'Test yourself', icon: '?', title: 'Final Quiz', tagline: 'Ten questions, and what to revisit', C: Quiz },
+  { id: 'leaderboard', group: 'Test yourself', icon: '🏆', title: 'Leaderboard', tagline: 'The best full-quiz scores', C: Leaderboard },
 ]
 
 export default function App() {
