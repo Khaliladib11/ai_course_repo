@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApi } from '../api.js'
+import { QueryLegend, QuerySegments } from '../QuerySegments.jsx'
 
 const PAYLOADS = [
   { label: 'Normal login', u: 'alice', p: 'wonderland' },
@@ -44,16 +45,8 @@ export default function SqlInjection() {
       {data && (
         <div className="card">
           <h3><span className="num">2</span>The query the database receives</h3>
-          <div className="query">
-            {data.segments.map((s, i) => <span key={i} className={`seg-${s.type}`}>{s.text}</span>)}
-          </div>
-          <div className="legend">
-            <span style={{ '--c': 'var(--accent-2)' }}>SQL from the developer</span>
-            <span style={{ '--c': 'var(--ok)' }}>data (inside quotes)</span>
-            {mode === 'vulnerable' && <span style={{ '--c': 'var(--danger)' }}>YOUR input running as SQL code</span>}
-            {mode === 'vulnerable' && <span style={{ '--c': '#4a5675' }}>commented out (ignored)</span>}
-            {mode === 'safe' && <span style={{ '--c': 'var(--warn)' }}>placeholder</span>}
-          </div>
+          <QuerySegments segments={data.segments} />
+          <QueryLegend mode={mode} />
           {data.params && (
             <div className="query" style={{ marginTop: 10 }}>
               <span className="muted">params sent separately → </span>

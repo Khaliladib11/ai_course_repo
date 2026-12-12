@@ -45,3 +45,7 @@ Ideas with a task number are scheduled. To schedule another, write a task file a
 - Badges, such as "Cracked every cipher"
 - Links that restore a page's inputs
 - Translations
+
+## Fixes noticed
+
+- **SQL injection simulator, `OR` before a comment** (seen in task 12): in `sqli_sim.py`, a `--` comment makes `/api/sqli` return only the user named in the username, even when the password injects an `OR` first (password `x' OR 2>1 --` returns just `admin`; a real database would return every row). Changing it changes `/api/sqli`, so it was left alone; the Escape Room never awards a win for an `OR` it can't evaluate.

@@ -24,11 +24,14 @@ This module must never import from ``main.py`` (circular import).
 """
 import json
 import random
+import re
 from pathlib import Path
-from typing import Any, Dict, List, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
+
+from sqli_sim import FAKE_USERS, PASSWORD_FIELD_MAX, USERNAME_FIELD_MAX, simulate_vulnerable
 
 router = APIRouter(prefix="/api/games", tags=["games"])
 
@@ -166,3 +169,122 @@ def phish_check(body: PhishCheckIn):
         "clues": item["clues"],
         "explanation": f"{lead} {item['summary']}",
     }
+# ---------------------------------------------------------------- SQL Injection Escape Room
+# Simulated, never executed: every attempt goes through sqli_sim.
+SQLI_LEVELS = [
+    {"level": 1, "kind": "login", "goal": "Break the query: make the database report a syntax error.",
+     "filter": False, "win": "syntax"},
+    {"level": 2, "kind": "login", "goal": "Log in as admin without knowing the password.",
+     "filter": False, "win": "admin"},
+    {"level": 3, "kind": "login", "goal": "Make the login return every user in the table.",
+     "filter": False, "win": "all"},
+    {"level": 4, "kind": "login", "goal": "Return every user again. This time a filter rejects any input containing a digit or --.",
+     "filter": True, "win": "all"},
+    {"level": 5, "kind": "choice", "goal": "Choose the fix that actually stops SQL injection.", "filter": False,
+     "choices": [
+         {"id": "block_or", "label": "Block the word OR in the input"},
+         {"id": "hide_errors", "label": "Hide database error messages"},
+         {"id": "limit_length", "label": "Limit the input to 20 characters"},
+         {"id": "parameterized", "label": "Use a parameterized query"},
+     ],
+     "answer": "parameterized"},
+]
+SQLI_SECRET = ("win", "answer")
+
+SQLI_CHOICE_FEEDBACK = {
+    "block_or": "Attackers don't need OR: commenting out the password check uses no OR at all, and a lone quote "
+    "still breaks the query. Word filters chase payloads instead of removing the cause.",
+    "hide_errors": "Hiding errors only makes the attack quieter. The comment trick and an always-true condition "
+    "never cause an error at all, so they still work.",
+    "limit_length": "Short payloads are plenty: every attack in this game fits in about a dozen characters, "
+    "well under 20.",
+    "parameterized": "The query shape is fixed before the input arrives, and the input travels separately as data. "
+    "Quotes and dashes become plain characters to compare, so there is nothing left to inject.",
+}
+SQLI_NOT_UNDERSTOOD = "The simulator doesn't understand that one. Try a simpler condition."
+
+
+def sqli_filter_blocks(text: str) -> bool:
+    """Level 4's input filter: rejects any digit or a -- sequence."""
+    return bool(re.search(r"[0-9]", text)) or "--" in text
+
+
+class SqliCheckIn(BaseModel):
+    level: int = LEVEL_FIELD
+    username: Optional[str] = Field(default=None, max_length=USERNAME_FIELD_MAX)
+    password: Optional[str] = Field(default=None, max_length=PASSWORD_FIELD_MAX)
+    choice: Optional[str] = Field(default=None, pattern="^(block_or|hide_errors|limit_length|parameterized)$")
+
+
+@router.get("/sqli")
+def sqli_levels():
+    return public_levels(SQLI_LEVELS, SQLI_SECRET)
+
+
+def sqli_check_choice(lv: Dict[str, Any], choice: Optional[str]) -> Dict[str, Any]:
+    if choice is None:
+        raise HTTPException(400, "This level needs a choice")
+    return {"correct": choice == lv["answer"], "explanation": SQLI_CHOICE_FEEDBACK[choice], "choice": choice}
+
+
+def sqli_check_login(lv: Dict[str, Any], u: Optional[str], p: Optional[str]) -> Dict[str, Any]:
+    if u is None or p is None:
+        raise HTTPException(400, "This level needs a username and a password")
+    if lv["filter"] and (sqli_filter_blocks(u) or sqli_filter_blocks(p)):
+        return {
+            "correct": False,
+            "blocked": True,
+            "explanation": "Blocked by the filter: your input contains a digit or --. Find a condition that is "
+            "always true without them.",
+            "segments": [],
+            "users": [],
+            "injected": False,
+        }
+    res, outcome, effective = simulate_vulnerable(u, p)
+    users = [r["username"] for r in res["rows"]]
+    injected = res["injected"]
+    win = lv["win"]
+    # An OR the simulator can't evaluate: the heuristics would misjudge it, so it never wins.
+    unknown_or = injected and outcome != "tautology" and bool(re.search(r"\bor\b", effective, re.I))
+    if win == "syntax":
+        correct = outcome == "syntax"
+    elif win == "admin":
+        correct = injected and users == ["admin"] and not unknown_or
+    else:
+        correct = injected and len(users) == len(FAKE_USERS) and not unknown_or
+
+    if correct:
+        explanation = res["explanation"]
+        if win == "admin":
+            explanation += " You are logged in as admin without the password."
+        elif lv["filter"]:
+            explanation += (" The filter blocked digits and --, but there are endless ways to write an always-true "
+                            "condition. Blocking bad input is a guessing game, not a fix.")
+    elif unknown_or and win in ("admin", "all"):
+        explanation = SQLI_NOT_UNDERSTOOD
+    elif win == "syntax":
+        explanation = ("No syntax error yet. A single quote ends a SQL string: what happens if your input "
+                       "leaves one unmatched?")
+    elif win == "admin" and not injected and users == ["admin"]:
+        explanation = "That's the real password, so nothing was injected. Get in without it."
+    elif win == "admin":
+        explanation = ("Not in as admin yet. Close the username string, then make the database ignore the rest "
+                       "of the query, including the password check.")
+    else:
+        explanation = ("Not every user yet. Close the string, then add a condition that is true for every row.")
+    return {
+        "correct": correct,
+        "blocked": False,
+        "explanation": explanation,
+        "segments": res["segments"],
+        "users": users,
+        "injected": injected,
+    }
+
+
+@router.post("/sqli/check")
+def sqli_check(body: SqliCheckIn):
+    lv = find_level(SQLI_LEVELS, body.level)
+    if lv["kind"] == "choice":
+        return sqli_check_choice(lv, body.choice)
+    return sqli_check_login(lv, body.username, body.password)

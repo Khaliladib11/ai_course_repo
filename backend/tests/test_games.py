@@ -168,3 +168,172 @@ def test_rsa_unknown_level(client):
 ])
 def test_rsa_invalid_input(client, body):
     assert client.post("/api/games/rsa/check", json=body).status_code == 422
+# ---------------------------------------------------------------- SQL Injection Escape Room
+from games import SQLI_NOT_UNDERSTOOD, sqli_filter_blocks  # noqa: E402
+from sqli_sim import FAKE_USERS  # noqa: E402
+
+
+def sqli(client, **body):
+    return client.post("/api/games/sqli/check", json=body)
+
+
+def test_sqli_get_has_no_answers(client):
+    r = client.get("/api/games/sqli")
+    assert r.status_code == 200
+    levels = r.json()["levels"]
+    assert [lv["level"] for lv in levels] == [1, 2, 3, 4, 5]
+    assert [lv["filter"] for lv in levels] == [False, False, False, True, False]
+    for lv in levels:
+        assert "win" not in lv and "answer" not in lv
+    assert [c["id"] for c in levels[4]["choices"]] == ["block_or", "hide_errors", "limit_length", "parameterized"]
+    for u in FAKE_USERS:
+        assert u["password"] not in r.text
+
+
+@pytest.mark.parametrize("level,username,password", [
+    (1, "O'Brien", "x"),
+    (2, "admin'--", "x"),
+    (3, "anyone", "' OR '1'='1"),
+    (4, "anyone", "' OR 'a'='a"),
+])
+def test_sqli_example_solutions(client, level, username, password):
+    d = sqli(client, level=level, username=username, password=password).json()
+    assert d["correct"] is True
+    assert d["explanation"]
+    assert d["segments"] and any(s["type"] == "injected" for s in d["segments"])
+    assert d["blocked"] is False
+
+
+def test_sqli_level2_returns_only_admin(client):
+    d = sqli(client, level=2, username="admin'--", password="x").json()
+    assert d["users"] == ["admin"]
+
+
+def test_sqli_level3_returns_usernames_not_passwords(client):
+    r = sqli(client, level=3, username="anyone", password="' OR '1'='1")
+    assert r.json()["users"] == ["admin", "alice", "bob"]
+    for u in FAKE_USERS:
+        assert u["password"] not in r.text
+    assert "rows" not in r.json()
+
+
+@pytest.mark.parametrize("level,username,password", [
+    (1, "alice", "wonderland"),
+    (2, "alice'--", "x"),
+    (3, "admin'--", "x"),
+    (4, "alice", "guess"),
+])
+def test_sqli_wrong_answers(client, level, username, password):
+    d = sqli(client, level=level, username=username, password=password).json()
+    assert d["correct"] is False
+    assert d["explanation"]
+    # A hint, never the example solution.
+    for payload in ("O'Brien", "admin'--", "' OR '1'='1", "' OR 'a'='a"):
+        assert payload not in d["explanation"]
+
+
+def test_sqli_level2_real_password_does_not_win(client):
+    d = sqli(client, level=2, username="admin", password="S3cure!Admin").json()
+    assert d["correct"] is False
+    assert d["injected"] is False and d["users"] == ["admin"]
+    assert "real password" in d["explanation"]
+
+
+def test_sqli_level2_tautology_does_not_win(client):
+    d = sqli(client, level=2, username="anyone", password="' OR '1'='1").json()
+    assert d["correct"] is False and len(d["users"]) == 3
+
+
+@pytest.mark.parametrize("username,password", [
+    ("anyone", "' OR '1'='1"),       # digit
+    ("admin'--", "x"),               # --
+    ("bob42", "x"),                  # digit in the username
+    ("anyone", "' OR 'a'='a' --"),   # --
+])
+def test_sqli_level4_filter_blocks(client, username, password):
+    d = sqli(client, level=4, username=username, password=password).json()
+    assert d["correct"] is False and d["blocked"] is True
+    assert d["segments"] == [] and d["users"] == []
+
+
+def test_sqli_filter_function():
+    assert sqli_filter_blocks("1") and sqli_filter_blocks("a--b")
+    assert not sqli_filter_blocks("' OR 'a'='a") and not sqli_filter_blocks("a-b")
+
+
+def test_sqli_level3_same_payload_passes_without_filter(client):
+    assert sqli(client, level=3, username="x", password="' OR '1'='1").json()["correct"] is True
+
+
+@pytest.mark.parametrize("level,username,password", [
+    (3, "x", "' OR 2>1 --"),
+    (2, "admin", "x' OR 2>1 --"),   # the simulator would return only admin here
+    (4, "x", "' OR 'b'>'a"),
+])
+def test_sqli_not_understood(client, level, username, password):
+    d = sqli(client, level=level, username=username, password=password).json()
+    assert d["correct"] is False
+    assert d["explanation"] == SQLI_NOT_UNDERSTOOD
+
+
+def test_sqli_level5_correct(client):
+    d = sqli(client, level=5, choice="parameterized").json()
+    assert d["correct"] is True and d["explanation"]
+
+
+@pytest.mark.parametrize("choice", ["block_or", "hide_errors", "limit_length"])
+def test_sqli_level5_wrong(client, choice):
+    d = sqli(client, level=5, choice=choice).json()
+    assert d["correct"] is False
+    assert d["explanation"] and "parameterized" not in d["explanation"].lower()
+    # Players can jump to level 5, so it must not spoil the earlier levels.
+    for payload in ("O'Brien", "admin'--", "' OR '1'='1", "' OR 'a'='a"):
+        assert payload not in d["explanation"]
+
+
+def test_sqli_level5_explanations_differ(client):
+    texts = {sqli(client, level=5, choice=c).json()["explanation"] for c in ["block_or", "hide_errors", "limit_length"]}
+    assert len(texts) == 3
+
+
+@pytest.mark.parametrize("body", [
+    {"level": 1, "username": "a"},
+    {"level": 1, "password": "a"},
+    {"level": 1, "choice": "parameterized"},
+    {"level": 5},
+    {"level": 5, "username": "a", "password": "b"},
+])
+def test_sqli_missing_fields_are_400(client, body):
+    r = client.post("/api/games/sqli/check", json=body)
+    assert r.status_code == 400 and isinstance(r.json()["detail"], str)
+
+
+@pytest.mark.parametrize("body", [
+    {"level": 1, "username": "a" * 201, "password": "x"},
+    {"level": 1, "username": "a", "password": "x" * 201},
+    {"level": 5, "choice": "nope"},
+    {"level": 0, "username": "a", "password": "b"},
+    {"level": 101, "choice": "parameterized"},
+    {"level": 1, "username": 5, "password": "b"},
+    {"level": 1, "username": ["a"], "password": "b"},
+    {"username": "a", "password": "b"},
+])
+def test_sqli_invalid_input(client, body):
+    assert client.post("/api/games/sqli/check", json=body).status_code == 422
+
+
+def test_sqli_unknown_level(client):
+    assert sqli(client, level=6, choice="parameterized").status_code == 404
+
+
+@pytest.mark.parametrize("u,p", [
+    ("", ""), ("'", "'"), ("--", "--"), ("'" * 200, "-" * 200), ("\u0000'‮", "é' OR 'é'='é"),
+    ("' OR ''='", "x"), ("admin'/*", "*/--"),
+])
+def test_sqli_odd_input_never_500(client, u, p):
+    for level in (1, 2, 3, 4):
+        assert sqli(client, level=level, username=u, password=p).status_code == 200
+
+
+def test_sqli_max_length_input_accepted(client):
+    assert sqli(client, level=1, username="a" * 200, password="b" * 200).status_code == 200

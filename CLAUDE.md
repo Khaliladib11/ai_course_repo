@@ -77,7 +77,7 @@ curl -s localhost:8000/api/rsa -H 'Content-Type: application/json' -d '{"p":61,"
 
 ## Safety rules for the demos
 
-- **SQL injection is simulated, never executed**, even now that the app has a real database. `classify_query` walks the built query character by character and labels each segment `sql`, `data`, `injected`, `comment` or `param`. Login outcomes are decided by regex and heuristics over the in-memory `FAKE_USERS` list:
+- **SQL injection is simulated, never executed**, even now that the app has a real database. The simulator lives in `backend/sqli_sim.py`, shared by `/api/sqli` and the SQL Injection Escape Room game. `classify_query` walks the built query character by character and labels each segment `sql`, `data`, `injected`, `comment` or `param`. Login outcomes are decided by regex and heuristics over the in-memory `FAKE_USERS` list:
   - tautology → all rows
   - `--` comment → that user
   - unbalanced quote → syntax error
