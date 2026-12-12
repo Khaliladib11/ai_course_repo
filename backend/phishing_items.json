@@ -1,0 +1,187 @@
+[
+  {
+    "id": "parcel-sms",
+    "kind": "sms",
+    "context": "You are waiting for a parcel. Parcelwise, the courier, has its website at parcelwise.example.",
+    "from": "+1 202-555-0163",
+    "subject": "",
+    "body": "Parcelwise: your parcel is on hold at our depot because of an unpaid delivery fee of 1.99. Pay within 12 hours or it will be returned to the sender.",
+    "link": { "text": "parcelwise.example/pay", "url": "https://parcelwise-fees.example.net/pay/hold" },
+    "isPhish": true,
+    "summary": "A small, urgent fee and a link to a domain that only resembles the courier's is a classic delivery scam.",
+    "clues": [
+      { "field": "link", "why": "The text says parcelwise.example, but the real address is parcelwise-fees.example.net. The real domain is the part just before the first single slash." },
+      { "field": "body", "quote": "Pay within 12 hours", "why": "A deadline pushes you to pay before you think. Couriers don't text you for small surprise fees." },
+      { "field": "from", "why": "An ordinary mobile number, not a number you know belongs to the courier." }
+    ]
+  },
+  {
+    "id": "bank-email",
+    "kind": "email",
+    "context": "You bank with Larkspur Bank. Its website is larkspurbank.example.",
+    "from": "Larkspur Bank Security <security@larkspur-bank.example>",
+    "subject": "Unusual sign-in detected: verify your account",
+    "body": "We noticed a sign-in to your account from a new device.\n\nIf you don't verify your identity within 24 hours, your account will be locked for your protection.",
+    "link": { "text": "https://larkspurbank.example/secure", "url": "https://larkspurbank.example.verify-session.example.net/login" },
+    "isPhish": true,
+    "summary": "The sender's domain is a lookalike, and the link starts with the bank's name but belongs to someone else.",
+    "clues": [
+      { "field": "from", "why": "larkspur-bank.example has an extra hyphen. It is a lookalike of larkspurbank.example, a different domain that anyone could register." },
+      { "field": "link", "why": "The link text differs from the real address. The address starts with larkspurbank.example, but the part just before the first single slash ends in verify-session.example.net, so that is the real domain." },
+      { "field": "body", "quote": "within 24 hours, your account will be locked", "why": "A threat with a deadline is there to rush you." }
+    ]
+  },
+  {
+    "id": "supplier-email",
+    "kind": "email",
+    "context": "You pay invoices for a small company. Your supplier, Copperleaf Supplies, always emails from copperleaf.example.",
+    "from": "Copperleaf Accounts <accounts@copperleaf-supplies.example>",
+    "subject": "Updated bank details for this month's invoice",
+    "body": "Hello,\n\nWe have moved to a new bank. Please send this month's payment to our new account, ending 4471, and update your records.\n\nOur phones are down this week, so please reply by email only.",
+    "isPhish": true,
+    "summary": "A request to pay a new bank account, from a domain that is not the supplier's, that also stops you from phoning to check.",
+    "clues": [
+      { "field": "from", "why": "copperleaf-supplies.example is not copperleaf.example, the domain this supplier always uses." },
+      { "field": "body", "quote": "send this month's payment to our new account", "why": "A changed bank account is the request to verify. Call the supplier on a number you already have before you pay." },
+      { "field": "body", "quote": "please reply by email only", "why": "Discouraging a phone call stops you from checking with the real supplier." }
+    ]
+  },
+  {
+    "id": "bank-code-sms",
+    "kind": "sms",
+    "context": "Larkspur Bank texts you from 202-555-0100. You did not just try to sign in.",
+    "from": "+1 202-555-0187",
+    "subject": "",
+    "body": "Larkspur Bank fraud team: we are stopping a suspicious payment of 940.00 from your account. To cancel it, reply with the 6-digit code we just sent you.",
+    "isPhish": true,
+    "summary": "Nobody legitimate asks you to send them a two-factor code. Whoever has the code can sign in as you.",
+    "clues": [
+      { "field": "body", "quote": "reply with the 6-digit code", "why": "A two-factor code is a key to your account. Banks never ask you to read it out or send it back." },
+      { "field": "from", "why": "Your bank texts from 202-555-0100. This is a different number." },
+      { "field": "body", "quote": "suspicious payment of 940.00", "why": "Fear of losing money is used to rush you. Call the number on your card instead." }
+    ]
+  },
+  {
+    "id": "file-share-login",
+    "kind": "login",
+    "context": "An email said a colleague shared a file with you on Quillbox (quillbox.example). You clicked its link and landed on this page.",
+    "from": "",
+    "subject": "Sign in to Quillbox",
+    "body": "Sign in with your work email and password to view \"Salary review 2027.xlsx\".",
+    "link": { "text": "https://quillbox.example-docs.example.com/signin", "url": "https://quillbox.example-docs.example.com/signin" },
+    "isPhish": true,
+    "summary": "The address bar shows the real domain is example-docs.example.com, not quillbox.example. The page only borrows the name.",
+    "clues": [
+      { "field": "link", "why": "Read the address bar from the first single slash backwards: the real domain is example-docs.example.com. \"quillbox\" is just a subdomain its owner chose." },
+      { "field": "body", "quote": "Salary review 2027.xlsx", "why": "A tempting file name is bait to make you sign in without checking." },
+      { "field": "context", "why": "You got here from a link in an email. To open a shared file, go to quillbox.example yourself." }
+    ]
+  },
+  {
+    "id": "mailbox-email",
+    "kind": "email",
+    "context": "You study at Fernhill University. Its IT service emails from fernhill.example.",
+    "from": "IT Helpdesk <helpdesk@fernhill-uni.example.net>",
+    "subject": "Mailbox 99% full: action required",
+    "body": "Your mailbox is almost full and new messages will be rejected from today.\n\nClick below to keep your messages and upgrade your storage for free.",
+    "link": { "text": "Keep my messages", "url": "http://fernhill.example.mailbox-upgrade.example.org/keep" },
+    "isPhish": true,
+    "summary": "The sender isn't the university's domain, and the button hides an address that belongs to someone else.",
+    "clues": [
+      { "field": "from", "why": "fernhill-uni.example.net is not fernhill.example." },
+      { "field": "link", "why": "The button text hides the address. Its real domain, just before the first single slash, is mailbox-upgrade.example.org. It also uses http, not https." },
+      { "field": "body", "quote": "new messages will be rejected from today", "why": "Urgency again: act now, think later." }
+    ]
+  },
+  {
+    "id": "reset-email",
+    "kind": "email",
+    "context": "Two minutes ago you clicked \"Forgot password\" on quillbox.example.",
+    "from": "Quillbox <no-reply@quillbox.example>",
+    "subject": "Reset your Quillbox password",
+    "body": "Someone asked to reset the password for your Quillbox account. If it was you, use the link below. It expires in 30 minutes.\n\nIf it wasn't you, ignore this email. Your password won't change.",
+    "link": { "text": "Reset password", "url": "https://quillbox.example/account/reset" },
+    "isPhish": false,
+    "summary": "You asked for it, it comes from the real domain, and the link goes to the real domain too. The expiry is normal for reset links.",
+    "clues": [
+      { "field": "context", "why": "You expected this email: you asked for the reset yourself." },
+      { "field": "link", "why": "The part just before the first single slash is quillbox.example, the real domain." },
+      { "field": "body", "quote": "If it wasn't you, ignore this email", "why": "It gives you a safe way out instead of a threat." }
+    ]
+  },
+  {
+    "id": "card-alert-sms",
+    "kind": "sms",
+    "context": "Larkspur Bank texts you from 202-555-0100. You just bought groceries with your card.",
+    "from": "+1 202-555-0100",
+    "subject": "",
+    "body": "Larkspur Bank: a card payment of 54.20 at Hilltop Grocer was approved. If this wasn't you, call the number on the back of your card. We will never ask for your codes or password.",
+    "isPhish": false,
+    "summary": "It matches something you just did, comes from your bank's usual number, has no link and asks for nothing.",
+    "clues": [
+      { "field": "from", "why": "This is the number your bank always uses." },
+      { "field": "body", "quote": "call the number on the back of your card", "why": "It sends you to a contact you already trust, not one in the message." }
+    ]
+  },
+  {
+    "id": "delivery-email",
+    "kind": "email",
+    "context": "You ordered a lamp last week. Parcelwise, the courier, has its website at parcelwise.example.",
+    "from": "Parcelwise <updates@parcelwise.example>",
+    "subject": "Your parcel arrives tomorrow",
+    "body": "Good news: your parcel PW-48213 is out for delivery tomorrow between 9:00 and 13:00.\n\nNothing to pay. Track it any time on our website.",
+    "link": { "text": "https://parcelwise.example/track/PW-48213", "url": "https://parcelwise.example/track/PW-48213" },
+    "isPhish": false,
+    "summary": "A delivery you expect, from the courier's real domain, with a link that matches its text and no request for money or details.",
+    "clues": [
+      { "field": "from", "why": "parcelwise.example is the courier's real domain." },
+      { "field": "link", "why": "The link text and the real address match, and the domain is parcelwise.example." },
+      { "field": "body", "quote": "Nothing to pay", "why": "It asks for nothing." }
+    ]
+  },
+  {
+    "id": "signin-code-sms",
+    "kind": "sms",
+    "context": "You are signing in to quillbox.example on your laptop, and it asked for a code. Quillbox texts from 202-555-0111.",
+    "from": "+1 202-555-0111",
+    "subject": "",
+    "body": "Your Quillbox sign-in code is 482913. Don't share it with anyone. Quillbox staff will never ask for it.",
+    "isPhish": false,
+    "summary": "A code you were waiting for, which you type into the site yourself. It doesn't ask you to send it to anyone.",
+    "clues": [
+      { "field": "context", "why": "You just asked for this code by signing in." },
+      { "field": "body", "quote": "Don't share it with anyone", "why": "It gives you a code to type in; it doesn't ask you to send one back." }
+    ]
+  },
+  {
+    "id": "bank-login",
+    "kind": "login",
+    "context": "You typed larkspurbank.example into the address bar yourself and clicked \"Sign in\".",
+    "from": "",
+    "subject": "Sign in to Larkspur Bank",
+    "body": "Enter your customer number and password to continue to online banking.",
+    "link": { "text": "https://login.larkspurbank.example/signin", "url": "https://login.larkspurbank.example/signin" },
+    "isPhish": false,
+    "summary": "The extra \"login.\" is a subdomain of the real domain. What counts is the part just before the first single slash: larkspurbank.example.",
+    "clues": [
+      { "field": "link", "why": "The part just before the first single slash ends in larkspurbank.example. Anything to the left of it, like login., is controlled by the bank." },
+      { "field": "context", "why": "You got here by typing the address yourself, not from a link in a message." }
+    ]
+  },
+  {
+    "id": "two-factor-email",
+    "kind": "email",
+    "context": "You study at Fernhill University (fernhill.example). Your tutor said IT would ask everyone to turn on two-factor sign-in this month.",
+    "from": "Fernhill IT Service <it-service@fernhill.example>",
+    "subject": "Action needed: turn on two-factor sign-in by Friday",
+    "body": "From Friday, every account needs two-factor sign-in.\n\nGo to the IT page below, sign in as usual and follow the steps. We will never ask you for your password or codes by email.",
+    "link": { "text": "https://fernhill.example/it/two-factor", "url": "https://fernhill.example/it/two-factor" },
+    "isPhish": false,
+    "summary": "It has a deadline, but it comes from the real domain, the link matches its text and it asks you to set something up, not to hand anything over.",
+    "clues": [
+      { "field": "from", "why": "fernhill.example is the university's real domain." },
+      { "field": "link", "why": "The link text matches the real address, and the domain is fernhill.example." },
+      { "field": "body", "quote": "We will never ask you for your password or codes by email", "why": "A deadline alone doesn't make it phishing: check who sent it, where the link goes and what it asks for." }
+    ]
+  }
+]

@@ -22,6 +22,9 @@ How to add a game:
 
 This module must never import from ``main.py`` (circular import).
 """
+import json
+import random
+from pathlib import Path
 from typing import Any, Dict, List, Sequence
 
 from fastapi import APIRouter, HTTPException
@@ -128,3 +131,38 @@ def rsa_check(body: RsaCheckIn):
     else:
         hint = f"{n} ÷ {f} leaves a remainder of {n % f}, so {f} isn't a factor. Try another number."
     return {"correct": False, "explanation": hint}
+# ---------------------------------------------------------------- Phish or Legit?
+# Items live in phishing_items.json. Unlike the level games, each round is 10
+# random items, and the check body names an item by `itemId` instead of `level`.
+# `level` in the GET is only the item's position in this round, for GameShell.
+PHISH_ITEMS: List[Dict[str, Any]] = json.loads(
+    (Path(__file__).resolve().parent / "phishing_items.json").read_text(encoding="utf-8"))
+PHISH_SECRET = ("isPhish", "clues", "summary")
+PHISH_ROUND = 10
+
+
+class PhishCheckIn(BaseModel):
+    itemId: str = Field(min_length=1, max_length=40, pattern=r"^[a-z0-9-]+$")
+    isPhish: bool
+
+
+@router.get("/phish")
+def phish_items():
+    picked = [dict(item, level=i + 1) for i, item in enumerate(random.sample(PHISH_ITEMS, PHISH_ROUND))]
+    return public_levels(picked, PHISH_SECRET)
+
+
+@router.post("/phish/check")
+def phish_check(body: PhishCheckIn):
+    item = next((it for it in PHISH_ITEMS if it["id"] == body.itemId), None)
+    if item is None:
+        raise HTTPException(404, "Unknown item")
+    correct = body.isPhish == item["isPhish"]
+    verdict = "phishing" if item["isPhish"] else "legitimate"
+    lead = f"Right: this one is {verdict}." if correct else f"Not quite: this one is {verdict}."
+    return {
+        "correct": correct,
+        "isPhish": item["isPhish"],
+        "clues": item["clues"],
+        "explanation": f"{lead} {item['summary']}",
+    }

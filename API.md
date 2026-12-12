@@ -28,7 +28,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # first tim
 |---|---|---|
 | 400 | Valid fields, but the values break a rule of the concept (e.g. non-prime `p`) | `detail` is a string |
 | 400 | Text with a character that can't be encoded as UTF-8 (a lone surrogate like `\ud800`) | `detail` is `The text contains an invalid character` |
-| 404 | Unknown game level (game endpoints only) | `detail` is a string |
+| 404 | Unknown game level or item (game endpoints only) | `detail` is a string |
 | 422 | Pydantic validation: missing field, wrong type, value out of limits, malformed JSON | `detail` is a list, one item per problem |
 | 500 | Unhandled exception | Plain text `Internal Server Error`, not JSON |
 
@@ -90,6 +90,8 @@ In the example responses below, whitespace is added for readability and `… (tr
 | POST | [`/api/games/caesar/check`](#post-apigamescaesarcheck) | Check a Caesar Cracker shift |
 | GET | [`/api/games/rsa`](#get-apigamesrsa) | Break the Key levels (no factors or PIN) |
 | POST | [`/api/games/rsa/check`](#post-apigamesrsacheck) | Check a Break the Key factor |
+| GET | [`/api/games/phish`](#get-apigamesphish) | Ten random Phish or Legit? messages (no answers) |
+| POST | [`/api/games/phish/check`](#post-apigamesphishcheck) | Check a phishing-or-legitimate answer and get the clues |
 | GET | [`/api/quiz`](#get-apiquiz) | Random quiz questions, without answers |
 | GET | [`/api/quiz/topics`](#get-apiquiztopics) | Concepts that have quiz questions |
 | POST | [`/api/quiz/check`](#post-apiquizcheck) | Check one quiz answer |
@@ -1072,6 +1074,87 @@ curl -s http://127.0.0.1:8000/api/games/rsa/check -H 'Content-Type: application/
 | Status | `detail` | When |
 |---|---|---|
 | 404 | `Unknown level` | `level` is within limits but no such level exists |
+
+## GET /api/games/phish
+
+Returns 10 of the 12 Phish or Legit? messages (in [`backend/phishing_items.json`](backend/phishing_items.json)), picked and ordered at random on every request. It **never contains the answers**: no `isPhish`, `clues` or `summary`. Every company is invented and every domain is reserved (`.example`, `example.com`, `example.net`, `example.org`).
+
+**Request:** no parameters.
+
+**Response:** `levels` (object[]), each with:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `level` | integer | Position in this round, 1 to 10 (only for the game shell; check answers by `id`) |
+| `id` | string | Item id, sent back as `itemId` |
+| `kind` | string | `email`, `sms` or `login` (a sign-in page reached from a link) |
+| `context` | string | The situation the player is in, including the real domains or numbers to compare against |
+| `from` | string | Sender: `Name <address>` for email, a phone number for SMS, `""` for login pages |
+| `subject` | string | Email subject or page title; `""` for SMS |
+| `body` | string | Plain text, may contain `\n` |
+| `link` | object | Optional. `text` is what the message shows, `url` is where it really goes |
+
+**Example**
+
+```bash
+curl -s http://127.0.0.1:8000/api/games/phish
+```
+
+```json
+{
+  "levels": [
+    {"id": "bank-login", "kind": "login", "context": "You typed larkspurbank.example into the address bar yourself and clicked \"Sign in\".", "from": "", "subject": "Sign in to Larkspur Bank", "body": "Enter your customer number and password to continue to online banking.", "link": {"text": "https://login.larkspurbank.example/signin", "url": "https://login.larkspurbank.example/signin"}, "level": 1},
+    "… (trimmed)"
+  ]
+}
+```
+
+**Domain errors:** none.
+
+## POST /api/games/phish/check
+
+Checks whether the player was right to call one message phishing or legitimate. Unlike the level games it takes `itemId` instead of `level`, and it returns the clues whether or not the answer was right, because each message is answered once.
+
+**Request**
+
+| Field | Type | Required / default | Limits |
+|---|---|---|---|
+| `itemId` | string | required | 1 to 40 characters: lowercase letters, digits and `-` |
+| `isPhish` | boolean | required | `true` for phishing, `false` for legitimate |
+
+**Response**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `correct` | boolean | Whether `isPhish` matches the message |
+| `isPhish` | boolean | Whether the message is phishing |
+| `clues` | object[] | What to notice: `field` (`from`, `subject`, `body`, `link` or `context`), `why`, and for `body` clues an optional `quote` to highlight |
+| `explanation` | string | The verdict and a one-sentence summary |
+
+**Example**
+
+```bash
+curl -s http://127.0.0.1:8000/api/games/phish/check -H 'Content-Type: application/json' \
+  -d '{"itemId":"bank-login","isPhish":true}'
+```
+
+```json
+{
+  "correct": false,
+  "isPhish": false,
+  "clues": [
+    {"field": "link", "why": "The part just before the first single slash ends in larkspurbank.example. Anything to the left of it, like login., is controlled by the bank."},
+    {"field": "context", "why": "You got here by typing the address yourself, not from a link in a message."}
+  ],
+  "explanation": "Not quite: this one is legitimate. The extra \"login.\" is a subdomain of the real domain. What counts is the part just before the first single slash: larkspurbank.example."
+}
+```
+
+**Errors**
+
+| Status | `detail` | When |
+|---|---|---|
+| 404 | `Unknown item` | `itemId` is valid but no such item exists |
 
 ## GET /api/health
 
