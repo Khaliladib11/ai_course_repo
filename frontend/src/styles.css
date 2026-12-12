@@ -221,3 +221,25 @@ pre.json { font-family: var(--mono); font-size: 13px; background: var(--bg); pad
   .grid-2, .actors { grid-template-columns: 1fr; }
   .quiz-option { flex-wrap: wrap; }
 }
+
+/* phish or legit */
+.mock { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--bg); }
+.mock-head { padding: 10px 14px; background: var(--panel-2); border-bottom: 1px solid var(--border); font-size: 14px; overflow-wrap: anywhere; }
+.mock-bar { padding: 8px 14px; background: var(--panel-2); border-bottom: 1px solid var(--border); font-size: 13px; overflow-wrap: anywhere; }
+.mock-page { padding: 14px; }
+.mock-page h3 { margin: 0 0 8px; }
+.mail-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sms-bubble { background: var(--panel-2); border-radius: 14px 14px 14px 4px; padding: 10px 12px; max-width: 420px; }
+.fake-field { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-top: 8px; color: var(--muted); font-size: 14px; max-width: 320px; }
+.fake-btn { display: inline-block; margin-top: 10px; padding: 6px 14px; border-radius: 8px; background: var(--accent-2); color: var(--bg); font-weight: 600; opacity: .7; }
+.fake-link-wrap { position: relative; display: inline-block; max-width: 100%; }
+.fake-link { background: none; border: 0; padding: 0; color: var(--accent-2); text-decoration: underline; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.url-tip { display: block; margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--border); font-size: 12px; overflow-wrap: anywhere; }
+.clue-mark { outline: 2px solid var(--warn); outline-offset: 2px; border-radius: 4px; }
+mark.clue-mark { background: rgba(255,200,87,.15); color: inherit; }
+.clue-num { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px; border-radius: 50%; background: var(--warn); color: var(--bg); font-size: 11px; font-weight: 700; font-family: var(--mono); vertical-align: middle; }
+.clue-list { margin: 0; padding-left: 22px; }
+.clue-list li { margin-bottom: 6px; }
+.clue-list li::marker { color: var(--warn); font-weight: 700; }
+.toggle[aria-label="Levels"] { flex-wrap: wrap; } /* ten items need to wrap at 400px */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
