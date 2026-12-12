@@ -301,6 +301,57 @@ def kdf(body: KdfIn):
     }
 
 
+# ---------------------------------------------------------------- two-factor codes (TOTP)
+class TotpIn(BaseModel):
+    # Spaces are ignored, so the raw string may be a bit longer than the
+    # 64 Base32 characters allowed after they are removed.
+    secret: str = Field(min_length=1, max_length=128)
+    # Unix time; None means now. 4102444800 is 2100-01-01.
+    at: Optional[int] = Field(default=None, ge=0, le=4102444800)
+
+
+TOTP_STEP = 30
+TOTP_BAD_SECRET = "secret must be Base32 (letters A-Z and digits 2-7), 16 to 64 characters"
+
+
+def totp_code(key: bytes, counter: int) -> Dict[str, Any]:
+    """RFC 6238 / RFC 4226: HMAC-SHA1 over the counter, then dynamic truncation."""
+    mac = hmac.new(key, counter.to_bytes(8, "big"), hashlib.sha1).digest()
+    offset = mac[-1] & 0x0F
+    chunk = mac[offset:offset + 4]
+    code = (int.from_bytes(chunk, "big") & 0x7FFFFFFF) % 1_000_000
+    return {"hmac": mac.hex(), "offset": offset, "slice": chunk.hex(), "code": f"{code:06d}"}
+
+
+@app.post("/api/totp")
+def totp(body: TotpIn):
+    secret = re.sub(r"\s+", "", body.secret).upper().rstrip("=")
+    if not 16 <= len(secret) <= 64:
+        raise HTTPException(400, TOTP_BAD_SECRET)
+    try:
+        key = base64.b32decode(secret + "=" * (-len(secret) % 8))
+    except ValueError:  # binascii.Error, or non-ASCII characters
+        raise HTTPException(400, TOTP_BAD_SECRET)
+
+    at = int(time.time()) if body.at is None else body.at
+    counter = at // TOTP_STEP
+    result = totp_code(key, counter)
+    return {
+        "code": result["code"],
+        "counter": counter,
+        "secondsLeft": TOTP_STEP - at % TOTP_STEP,
+        "hmac": result["hmac"],
+        "offset": result["offset"],
+        "slice": result["slice"],
+        # The previous, current and next steps: a server usually accepts all three.
+        "window": [
+            {"counter": c, "code": totp_code(key, c)["code"]}
+            for c in (counter - 1, counter, counter + 1)
+            if c >= 0
+        ],
+    }
+
+
 # ---------------------------------------------------------------- SQL injection
 FAKE_USERS = [
     {"id": 1, "username": "admin", "password": "S3cure!Admin", "role": "admin"},

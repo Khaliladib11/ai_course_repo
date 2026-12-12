@@ -77,6 +77,7 @@ In the example responses below, whitespace is added for readability and `… (tr
 | POST | [`/api/dh`](#post-apidh) | Diffie-Hellman key exchange |
 | POST | [`/api/password`](#post-apipassword) | Password entropy and crack-time estimates |
 | POST | [`/api/kdf`](#post-apikdf) | Fast SHA-256 vs slow PBKDF2: why password hashes should be slow |
+| POST | [`/api/totp`](#post-apitotp) | Two-factor (TOTP) code for a secret and a time, with each step |
 | POST | [`/api/sqli`](#post-apisqli) | Simulated SQL injection on a login query |
 | POST | [`/api/xss`](#post-apixss) | Unsafe and escaped HTML for a comment |
 | POST | [`/api/jwt/sign`](#post-apijwtsign) | Create an HS256 JWT |
@@ -445,6 +446,58 @@ curl -s http://127.0.0.1:8000/api/kdf -H 'Content-Type: application/json' \
 | `detail` | When |
 |---|---|
 | `salt must be a hex string, like 9f3a0c` | `salt` is empty, has an odd length, or contains non-hex characters |
+
+## POST /api/totp
+
+Computes the six-digit authenticator code for `secret` at time `at`, as in RFC 6238: 30-second steps and HMAC-SHA1. It returns each intermediate value, and the codes for the neighbouring steps that a server usually also accepts.
+
+**Request**
+
+| Field | Type | Required / default | Limits |
+|---|---|---|---|
+| `secret` | string | required | Base32; spaces, case and trailing `=` are ignored. 16 to 64 characters after removing spaces (max 128 as sent) |
+| `at` | integer | optional; the server's current time if missing | Unix time, 0 to 4102444800 (2100-01-01) |
+
+**Response**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `code` | string | The six-digit code, zero-padded |
+| `counter` | integer | `at // 30`, the step number that is HMACed (as 8 big-endian bytes) |
+| `secondsLeft` | integer | Seconds until the next step, 1 to 30 |
+| `hmac` | string | HMAC-SHA1(secret, counter) in hex, 20 bytes |
+| `offset` | integer | The low 4 bits of the last HMAC byte, 0 to 15 |
+| `slice` | string | The 4 HMAC bytes starting at `offset`, in hex. Clear its top bit and take it modulo 1,000,000 to get `code` |
+| `window` | object[] | `{counter, code}` for the previous, current and next steps; a negative counter is left out |
+
+**Example**
+
+```bash
+curl -s http://127.0.0.1:8000/api/totp -H 'Content-Type: application/json' \
+  -d '{"secret":"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ","at":59}'
+```
+
+```json
+{
+  "code": "287082",
+  "counter": 1,
+  "secondsLeft": 1,
+  "hmac": "75a48a19d4cbe100644e8ac1397eea747a2d33ab",
+  "offset": 11,
+  "slice": "c1397eea",
+  "window": [
+    {"counter": 0, "code": "755224"},
+    {"counter": 1, "code": "287082"},
+    {"counter": 2, "code": "359152"}
+  ]
+}
+```
+
+**Domain errors (400)**
+
+| `detail` | When |
+|---|---|
+| `secret must be Base32 (letters A-Z and digits 2-7), 16 to 64 characters` | `secret` has characters outside Base32, an impossible Base32 length, or fewer than 16 or more than 64 characters after removing spaces |
 
 ## POST /api/sqli
 
