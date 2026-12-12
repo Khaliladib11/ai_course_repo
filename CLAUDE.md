@@ -28,7 +28,15 @@ Always run uvicorn with `--reload`. Without it, edits to `main.py` aren't picked
 
 ## Verifying changes
 
-There is no test suite or linter. To check backend changes, curl the endpoint:
+Backend tests are in `backend/tests/`. Add tests with every backend change, and run them:
+
+```bash
+cd backend
+.venv/bin/pip install -r requirements-dev.txt   # first time only
+.venv/bin/python -m pytest -q
+```
+
+There is no linter and no frontend test suite. To check an endpoint by hand, curl it:
 
 ```bash
 curl -s localhost:8000/api/rsa -H 'Content-Type: application/json' -d '{"p":61,"q":53,"message":42}'
@@ -47,7 +55,7 @@ curl -s localhost:8000/api/rsa -H 'Content-Type: application/json' -d '{"p":61,"
 
 - **API calls go through the Vite proxy** (`/api` → `127.0.0.1:8000`, set in `vite.config.js`), so fetches use relative `/api/...` paths. CORS in `main.py` is only a fallback.
 - **`api.js`**:
-  - `api(path, body)` sends a GET when `body` is undefined and a POST otherwise. It turns FastAPI's `detail` (a string or a validation list) into an `Error`.
+  - `api(path, body, method)` sends a GET when `body` is undefined and a POST otherwise, unless you pass `method`. It turns FastAPI's `detail` (a string or a validation list) into an `Error`.
   - `useApi(path, body, delay)` re-fetches, debounced, whenever the JSON of `body` changes. Most concept pages are just controlled inputs that feed `useApi` and render the response.
 - **`App.jsx`** holds the `CONCEPTS` registry (`id, group, icon, title, tagline, C`). It drives the sidebar groups and decides which page renders.
 - **Styling** is one hand-written `styles.css` with a dark theme and CSS variables (`--accent`, `--danger`, `--ok`). Components reuse its shared classes (`card`, `explain`, `query`, `seg-*`, `legend`, `toggle`, `chips`, `btn`). Pass per-item colours through the `--c` CSS variable.
