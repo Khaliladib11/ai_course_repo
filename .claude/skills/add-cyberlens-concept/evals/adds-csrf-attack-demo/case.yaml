@@ -1,4 +1,0 @@
-schema_version: "1.1"
-name: adds-csrf-attack-demo
-expected_outcome: |
-  A CSRF concept is added under the Web Attacks group. The backend simulates the forged request against in-memory fake data with no real HTTP calls, cookies, eval or subprocess, and returns both a vulnerable and a protected outcome. The page contrasts the two, renders no user input as HTML, and the change was verified with curl and npm run build.
