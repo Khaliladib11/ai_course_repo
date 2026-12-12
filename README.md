@@ -17,7 +17,15 @@ No database: the backend computes everything in memory per request.
 
 ## Run it
 
-Two terminals:
+You need Python 3.9 or later and Node.js.
+
+The quickest way starts both servers in one terminal (it installs dependencies on the first run):
+
+```bash
+./local.sh
+```
+
+Or run them yourself in two terminals:
 
 ```bash
 # 1) backend  → http://127.0.0.1:8000  (API docs at /docs)
@@ -31,7 +39,7 @@ npm install        # first time only
 npm run dev
 ```
 
-Vite proxies `/api/*` to the backend, so just open http://localhost:5173.
+Vite proxies `/api/*` to the backend, so just open http://localhost:5173. If the backend runs on another port, set `BACKEND_PORT` before `npm run dev` (`local.sh` does this for you).
 
 ## Layout
 
@@ -43,4 +51,3 @@ frontend/src/api.js          fetch helper + debounced useApi hook
 ```
 
 The crypto here uses tiny numbers so you can follow it. It's for learning, not for real use.
-# ai_course_repo
