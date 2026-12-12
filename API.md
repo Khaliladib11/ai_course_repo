@@ -1,10 +1,10 @@
 # CyberLens API
 
-The FastAPI backend behind CyberLens. All endpoints are defined in [`backend/main.py`](backend/main.py), except the games, which are in [`backend/games.py`](backend/games.py).
+The FastAPI backend behind CyberLens. Concept endpoints are defined in [`backend/main.py`](backend/main.py), games in [`backend/games.py`](backend/games.py), and player endpoints in [`backend/players.py`](backend/players.py).
 
 > **For teaching only.** The crypto deliberately uses tiny numbers, and SQL injection is simulated, never executed. Don't reuse any of this as production crypto.
 
-There is no database and no authentication. Every result is computed in memory per request, and nothing is stored.
+Concept endpoints use no database: every result is computed in memory per request, and nothing is stored. The only stored data is anonymous players (see [`/api/me`](#get-apime)): a generated nickname and the SHA-256 of a random cookie token. There are no passwords or accounts. SQL injection stays simulated and never touches the database.
 
 ## Basics
 
@@ -88,6 +88,9 @@ In the example responses below, whitespace is added for readability and `… (tr
 | GET | [`/api/games/caesar`](#get-apigamescaesar) | Caesar Cracker levels (no answers) |
 | POST | [`/api/games/caesar/check`](#post-apigamescaesarcheck) | Check a Caesar Cracker shift |
 | GET | [`/api/health`](#get-apihealth) | Health check |
+| GET | [`/api/me`](#get-apime) | The current anonymous player, or `null` |
+| POST | [`/api/me`](#post-apime) | Create a player (or return the current one) and set its cookie |
+| DELETE | [`/api/me`](#delete-apime) | Delete the player and all their data, and clear the cookie |
 
 ## POST /api/hash
 
@@ -903,6 +906,72 @@ curl -s http://127.0.0.1:8000/api/health
 
 ```json
 {"ok": true}
+```
+
+**Domain errors:** none.
+
+## Players
+
+A player is anonymous: a random token in a cookie and a generated nickname such as `Quiet Otter 42`. Players can't choose their nickname, so there's nothing to moderate. The server stores only the token's SHA-256, never the token itself, and no response body contains the token or the player's id.
+
+**Cookie:** `cl_player`, `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age` one year, and `Secure` when the server runs with `COOKIE_SECURE=1`. A missing, unknown or oversized (over 100 characters) cookie counts as no player.
+
+**Response** (all three endpoints):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `player` | object or null | `null` without a player, otherwise `{"nickname": "…"}` |
+
+## GET /api/me
+
+Returns the player for the request's cookie.
+
+**Request:** no parameters.
+
+**Example**
+
+```bash
+curl -s -b cookies.txt http://127.0.0.1:8000/api/me
+```
+
+```json
+{"player": {"nickname": "Quiet Otter 42"}}
+```
+
+**Domain errors:** none.
+
+## POST /api/me
+
+Creates a player and sets the cookie. If the cookie already belongs to a player, returns that player and refreshes the cookie for another year; nothing new is created.
+
+**Request:** no body.
+
+**Example**
+
+```bash
+curl -s -c cookies.txt -X POST http://127.0.0.1:8000/api/me
+```
+
+```json
+{"player": {"nickname": "Quiet Otter 42"}}
+```
+
+**Domain errors:** none.
+
+## DELETE /api/me
+
+Deletes the player and every row that belongs to them (progress, game results, quiz attempts and answers), and clears the cookie. Without a player it only clears the cookie.
+
+**Request:** no body.
+
+**Example**
+
+```bash
+curl -s -b cookies.txt -X DELETE http://127.0.0.1:8000/api/me
+```
+
+```json
+{"player": null}
 ```
 
 **Domain errors:** none.

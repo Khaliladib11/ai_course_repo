@@ -50,7 +50,7 @@ Read [PLAN.md](PLAN.md) first: it has the decisions, the order and the rules for
 - [ ] [Task 13](task13.md): Final quiz (needs 5)
 
 ## Phase 3: Database
-- [ ] [Task 14](task14.md): Database and anonymous players (needs 5)
+- [x] [Task 14](task14.md): Database and anonymous players (needs 5)
 - [ ] [Task 15](task15.md): Save progress (needs 9, 14)
 - [ ] [Task 16](task16.md): Quiz scores and leaderboard (needs 13, 14)
 

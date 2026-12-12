@@ -12,6 +12,7 @@ import Csrf from './concepts/Csrf.jsx'
 import Jwt from './concepts/Jwt.jsx'
 import Tls from './concepts/Tls.jsx'
 import CaesarCracker from './games/CaesarCracker.jsx'
+import Player from './Player.jsx'
 
 const CONCEPTS = [
   { id: 'hash', group: 'Cryptography', icon: '#', title: 'Hashing', tagline: 'One-way fingerprints & the avalanche effect', C: Hashing },
@@ -56,6 +57,7 @@ export default function App() {
             ))}
           </div>
         ))}
+        <Player />
       </aside>
       <main className="content">
         <header className="page-head">
