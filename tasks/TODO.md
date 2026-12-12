@@ -1,12 +1,12 @@
 # TODO
 
-## [ ] Task 1: Backend: key-stretching endpoint ([task1.md](task1.md))
+## [x] Task 1: Backend: key-stretching endpoint ([task1.md](task1.md))
 **Goal:** Add `POST /api/kdf`, which compares a fast SHA-256 hash with slow PBKDF2 hashing, to show why password hashes should be slow.
-- [ ] Add the request model (password, iterations from 1 to 1,000,000, optional hex salt)
-- [ ] Compute SHA-256 and PBKDF2 using only the standard library, and time both
-- [ ] Return the salt, both hashes, the timings, the slowdown and the attacker guess rates
-- [ ] Return a 400 response for an invalid salt and a 422 response for iterations out of range
-- [ ] Test it with curl and check it appears at `/docs`
+- [x] Add the request model (password, iterations from 1 to 1,000,000, optional hex salt)
+- [x] Compute SHA-256 and PBKDF2 using only the standard library, and time both
+- [x] Return the salt, both hashes, the timings, the slowdown and the attacker guess rates
+- [x] Return a 400 response for an invalid salt and a 422 response for iterations out of range
+- [x] Test it with curl and check it appears at `/docs`
 
 ## [ ] Task 2: Frontend: make the UI look better ([task2.md](task2.md))
 **Goal:** Make the visuals and usability better without changing what each concept teaches (plain CSS and React, no UI library).

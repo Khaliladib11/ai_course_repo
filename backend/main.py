@@ -10,6 +10,7 @@ import json
 import math
 import re
 import secrets
+import time
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException
@@ -243,6 +244,60 @@ def password_strength(body: PasswordIn):
         "isCommon": is_common,
         "score": score,
         "attackers": attackers,
+    }
+
+
+# ---------------------------------------------------------------- key stretching
+class KdfIn(BaseModel):
+    password: str = Field(min_length=1, max_length=64)
+    # 1,000,000 PBKDF2-SHA256 rounds take well under a second, which keeps one
+    # request cheap enough that nobody can tie up the server with it.
+    iterations: int = Field(ge=1, le=1_000_000)
+    salt: Optional[str] = Field(default=None, max_length=64)
+
+
+ATTACKERS_PER_SEC = [
+    ("Laptop GPU", 1e9),
+    ("Single high-end GPU", 1e10),
+    ("GPU cluster", 1e12),
+]
+
+
+@app.post("/api/kdf")
+def kdf(body: KdfIn):
+    if body.salt is None:
+        salt = secrets.token_bytes(16)
+    else:
+        try:
+            salt = bytes.fromhex(body.salt)
+        except ValueError:
+            raise HTTPException(400, "salt must be a hex string, like 9f3a0c")
+        if not salt:
+            raise HTTPException(400, "salt must be a hex string, like 9f3a0c")
+    pw = body.password.encode()
+
+    # One SHA-256 is too quick to time on its own, so time 1,000 and divide.
+    reps = 1000
+    start = time.perf_counter()
+    for _ in range(reps):
+        fast = hashlib.sha256(salt + pw).hexdigest()
+    fast_ms = (time.perf_counter() - start) * 1000 / reps
+
+    start = time.perf_counter()
+    slow = hashlib.pbkdf2_hmac("sha256", pw, salt, body.iterations).hex()
+    slow_ms = (time.perf_counter() - start) * 1000
+
+    return {
+        "salt": salt.hex(),
+        "sha256": {"hash": fast, "ms": round(fast_ms, 6)},
+        "pbkdf2": {"hash": slow, "iterations": body.iterations, "ms": round(slow_ms, 3)},
+        "slowdown": round(slow_ms / fast_ms) if fast_ms else body.iterations,
+        # Each PBKDF2 round costs about one fast hash, so an attacker's guess
+        # rate drops by the iteration count.
+        "attacker": [
+            {"name": n, "guessesPerSecFast": r, "guessesPerSecSlow": r / body.iterations}
+            for n, r in ATTACKERS_PER_SEC
+        ],
     }
 
 
