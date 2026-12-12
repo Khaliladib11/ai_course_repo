@@ -43,7 +43,7 @@ Read [PLAN.md](PLAN.md) first: it has the decisions, the order and the rules for
 - [x] [Task 8](task8.md): Cross-site request forgery (needs 5)
 
 ## Phase 2: Games and quiz
-- [ ] [Task 9](task9.md): Game framework and Caesar Cracker (needs 5)
+- [x] [Task 9](task9.md): Game framework and Caesar Cracker (needs 5)
 - [ ] [Task 10](task10.md): Break the Key (needs 9)
 - [ ] [Task 11](task11.md): Phish or Legit? (needs 9)
 - [ ] [Task 12](task12.md): SQL Injection Escape Room (needs 9)

@@ -1,6 +1,6 @@
 # CyberLens API
 
-The FastAPI backend behind CyberLens. All endpoints are defined in [`backend/main.py`](backend/main.py).
+The FastAPI backend behind CyberLens. All endpoints are defined in [`backend/main.py`](backend/main.py), except the games, which are in [`backend/games.py`](backend/games.py).
 
 > **For teaching only.** The crypto deliberately uses tiny numbers, and SQL injection is simulated, never executed. Don't reuse any of this as production crypto.
 
@@ -27,6 +27,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # first tim
 | Status | Cause | Body |
 |---|---|---|
 | 400 | Valid fields, but the values break a rule of the concept (e.g. non-prime `p`) | `detail` is a string |
+| 404 | Unknown game level (game endpoints only) | `detail` is a string |
 | 422 | Pydantic validation: missing field, wrong type, value out of limits, malformed JSON | `detail` is a list, one item per problem |
 | 500 | Unhandled exception | Plain text `Internal Server Error`, not JSON |
 
@@ -84,6 +85,8 @@ In the example responses below, whitespace is added for readability and `… (tr
 | POST | [`/api/jwt/sign`](#post-apijwtsign) | Create an HS256 JWT |
 | POST | [`/api/jwt/verify`](#post-apijwtverify) | Decode a JWT and check its signature |
 | GET | [`/api/tls`](#get-apitls) | Static list of TLS 1.3 handshake steps |
+| GET | [`/api/games/caesar`](#get-apigamescaesar) | Caesar Cracker levels (no answers) |
+| POST | [`/api/games/caesar/check`](#post-apigamescaesarcheck) | Check a Caesar Cracker shift |
 | GET | [`/api/health`](#get-apihealth) | Health check |
 
 ## POST /api/hash
@@ -812,6 +815,77 @@ curl -s http://127.0.0.1:8000/api/tls
 ```
 
 **Domain errors:** none.
+
+## GET /api/games/caesar
+
+Lists the Caesar Cracker levels. Like every game's `GET` (defined in [`backend/games.py`](backend/games.py)), it **never contains the answers**: no shift and no plaintext.
+
+**Request:** no parameters.
+
+**Response:** `levels` (object[]), each with:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `level` | integer | Level number, 1 to 3 |
+| `ciphertext` | string | Uppercase text, encrypted with a Caesar shift |
+| `preview` | boolean | Whether the page shows a live decryption as the slider moves (`false` on level 3) |
+
+**Example**
+
+```bash
+curl -s http://127.0.0.1:8000/api/games/caesar
+```
+
+```json
+{
+  "levels": [
+    {"level": 1, "ciphertext": "PHHW PH DW WKH OLEUDUB", "preview": true},
+    "… (trimmed)"
+  ]
+}
+```
+
+**Domain errors:** none.
+
+## POST /api/games/caesar/check
+
+Checks the player's shift for one level. A wrong answer's `explanation` is a hint, never the solution.
+
+**Request**
+
+| Field | Type | Required / default | Limits |
+|---|---|---|---|
+| `level` | integer | required | 1 to 100 |
+| `shift` | integer | required | 0 to 25 |
+
+**Response**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `correct` | boolean | Whether `shift` decrypts the level |
+| `explanation` | string | Why it worked, or a hint if it didn't |
+| `plaintext` | string | The decrypted message; only when `correct` is `true` |
+
+**Example**
+
+```bash
+curl -s http://127.0.0.1:8000/api/games/caesar/check -H 'Content-Type: application/json' \
+  -d '{"level":1,"shift":3}'
+```
+
+```json
+{
+  "correct": true,
+  "explanation": "Shifting every letter back by 3 turns the ciphertext into English.",
+  "plaintext": "MEET ME AT THE LIBRARY"
+}
+```
+
+**Errors**
+
+| Status | `detail` | When |
+|---|---|---|
+| 404 | `Unknown level` | `level` is within limits but no such level exists |
 
 ## GET /api/health
 
