@@ -2,15 +2,24 @@
 
 Questions live in quiz_questions.json. GET /api/quiz hands them out without
 `answer` or `explanation`; POST /api/quiz/check grades one answer on the server.
-No database: the question bank is loaded once at import time."""
+These are stateless: the question bank is loaded once at import time.
+
+Ranked attempts (task 16) need a player: /api/quiz/attempts stores the 10
+questions picked by the server, and each answer is graded from that stored
+list, so a client can never send its own score."""
 
 import json
 import random
+import sqlite3
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path as PathParam, Query
 from pydantic import BaseModel, Field
+
+from db import get_db, transaction
+from players import require_player
 
 router = APIRouter(prefix="/api/quiz", tags=["quiz"])
 
@@ -98,3 +107,92 @@ class CheckIn(BaseModel):
 @router.post("/check")
 def check(body: CheckIn):
     return grade(body.questionId, body.choice)
+
+
+# ---------------------------------------------------------------- ranked attempts
+ATTEMPT_SIZE = 10
+MAX_ID = 2**62  # keeps path ids inside SQLite's 64-bit integers
+
+
+def best_attempt(conn: sqlite3.Connection, player_id: int) -> Optional[Dict[str, int]]:
+    """The player's best finished attempt: highest score, then fastest, then earliest."""
+    row = conn.execute(
+        "SELECT score, finished_at - started_at AS seconds FROM quiz_attempts"
+        " WHERE player_id = ? AND finished_at IS NOT NULL AND score IS NOT NULL"
+        " ORDER BY score DESC, seconds ASC, finished_at ASC, id ASC LIMIT 1",
+        (player_id,),
+    ).fetchone()
+    return {"score": row["score"], "seconds": row["seconds"]} if row else None
+
+
+@router.post("/attempts")
+def start_attempt(
+    player: sqlite3.Row = Depends(require_player),
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    previous = best_attempt(conn, player["id"])
+    questions = pick(QUESTIONS, ATTEMPT_SIZE, random.Random())
+    with transaction(conn):
+        cur = conn.execute(
+            "INSERT INTO quiz_attempts (player_id, started_at) VALUES (?, ?)",
+            (player["id"], int(time.time())),
+        )
+        attempt_id = cur.lastrowid
+        conn.executemany(
+            "INSERT INTO quiz_answers (attempt_id, position, question_id) VALUES (?, ?, ?)",
+            [(attempt_id, i, q["id"]) for i, q in enumerate(questions)],
+        )
+    return {
+        "attemptId": attempt_id,
+        "count": len(questions),
+        "questions": [public(q) for q in questions],
+        "previousBest": previous,
+    }
+
+
+@router.post("/attempts/{attempt_id}/answers")
+def answer_attempt(
+    body: CheckIn,
+    attempt_id: int = PathParam(ge=1, le=MAX_ID),
+    player: sqlite3.Row = Depends(require_player),
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    # BEGIN IMMEDIATE takes the write lock first, so two requests for the same
+    # question run one after the other and the second sees the saved answer.
+    with transaction(conn):
+        attempt = conn.execute(
+            "SELECT id FROM quiz_attempts WHERE id = ? AND player_id = ?",
+            (attempt_id, player["id"]),
+        ).fetchone()
+        if attempt is None:
+            # Someone else's attempt looks exactly like a missing one.
+            raise HTTPException(404, "Unknown attempt")
+        row = conn.execute(
+            "SELECT choice FROM quiz_answers WHERE attempt_id = ? AND question_id = ?",
+            (attempt_id, body.questionId),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(400, "This question isn't part of the attempt")
+        if row["choice"] is not None:
+            raise HTTPException(409, "You already answered this question")
+        result = grade(body.questionId, body.choice)
+        cur = conn.execute(
+            "UPDATE quiz_answers SET choice = ?, correct = ?"
+            " WHERE attempt_id = ? AND question_id = ? AND choice IS NULL",
+            (body.choice, int(result["correct"]), attempt_id, body.questionId),
+        )
+        if cur.rowcount != 1:
+            raise HTTPException(409, "You already answered this question")
+        left, correct = conn.execute(
+            "SELECT SUM(choice IS NULL), SUM(COALESCE(correct, 0)) FROM quiz_answers WHERE attempt_id = ?",
+            (attempt_id,),
+        ).fetchone()
+        finished = left == 0
+        score = None
+        if finished:
+            score = int(correct)
+            conn.execute(
+                "UPDATE quiz_attempts SET finished_at = ?, score = ? WHERE id = ? AND finished_at IS NULL",
+                (int(time.time()), score, attempt_id),
+            )
+    return {**result, "finished": finished, "score": score}

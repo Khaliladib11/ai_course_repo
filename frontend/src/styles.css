@@ -213,6 +213,7 @@ pre.json { font-family: var(--mono); font-size: 13px; background: var(--bg); pad
 .quiz-topic { margin-bottom: 8px; }
 .quiz-missed { padding: 12px 0; border-bottom: 1px dashed var(--border); }
 .quiz-missed:last-child { border-bottom: 0; }
+table.leaderboard tr.me td { background: rgba(94,224,138,.1); color: var(--ok); }
 
 @media (max-width: 860px) {
   .layout { grid-template-columns: 1fr; }

@@ -28,7 +28,10 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # first tim
 |---|---|---|
 | 400 | Valid fields, but the values break a rule of the concept (e.g. non-prime `p`) | `detail` is a string |
 | 400 | Text with a character that can't be encoded as UTF-8 (a lone surrogate like `\ud800`) | `detail` is `The text contains an invalid character` |
+| 401 | Endpoint needs a player and the request has no player cookie (ranked quiz) | `detail` is a string |
 | 404 | Unknown game level or item (game endpoints only) | `detail` is a string |
+| 404 | Unknown or another player's quiz attempt | `detail` is a string |
+| 409 | A ranked quiz question that already has an answer | `detail` is a string |
 | 422 | Pydantic validation: missing field, wrong type, value out of limits, malformed JSON | `detail` is a list, one item per problem |
 | 500 | Unhandled exception | Plain text `Internal Server Error`, not JSON |
 
@@ -97,10 +100,13 @@ In the example responses below, whitespace is added for readability and `… (tr
 | GET | [`/api/quiz`](#get-apiquiz) | Random quiz questions, without answers |
 | GET | [`/api/quiz/topics`](#get-apiquiztopics) | Concepts that have quiz questions |
 | POST | [`/api/quiz/check`](#post-apiquizcheck) | Check one quiz answer |
+| POST | [`/api/quiz/attempts`](#post-apiquizattempts) | Start a ranked full quiz (needs a player) |
+| POST | [`/api/quiz/attempts/{id}/answers`](#post-apiquizattemptsidanswers) | Answer one question of a ranked quiz (needs a player) |
 | GET | [`/api/health`](#get-apihealth) | Health check |
 | GET | [`/api/me`](#get-apime) | The current anonymous player, or `null` |
 | POST | [`/api/me`](#post-apime) | Create a player (or return the current one) and set its cookie |
 | DELETE | [`/api/me`](#delete-apime) | Delete the player and all their data, and clear the cookie |
+| GET | [`/api/leaderboard`](#get-apileaderboard) | Top 20 players by their best full quiz |
 
 ## POST /api/hash
 
@@ -998,6 +1004,93 @@ curl -s http://127.0.0.1:8000/api/quiz/check -H 'Content-Type: application/json'
 | 404 | `Unknown level` | `level` is within limits but no such level exists |
 | 404 | `Unknown question` | No question has this `questionId` |
 
+## POST /api/quiz/attempts
+
+Starts a **ranked** full quiz for the cookie's player. The server picks 10 questions across all concepts and stores them, so the score is always graded from that stored list, never from anything the client sends. Needs a player (see [`POST /api/me`](#post-apime)); topic practice uses the stateless endpoints above and isn't ranked.
+
+**Request:** no body (send `{}` or nothing).
+
+**Response**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `attemptId` | integer | The attempt to answer with [`/api/quiz/attempts/{id}/answers`](#post-apiquizattemptsidanswers) |
+| `count` | integer | Number of questions, always 10 |
+| `questions` | object[] | Same shape as in [`GET /api/quiz`](#get-apiquiz), without answers or explanations |
+| `previousBest` | object or null | The player's best finished attempt before this one: `{"score", "seconds"}`, or `null` |
+
+**Example**
+
+```bash
+curl -s -b cookies.txt -X POST http://127.0.0.1:8000/api/quiz/attempts
+```
+
+```json
+{
+  "attemptId": 7,
+  "count": 10,
+  "questions": [
+    {"id": "hash-avalanche", "concept": "hash", "difficulty": 1, "question": "… (trimmed)", "options": ["… (trimmed)"]},
+    "… (trimmed)"
+  ],
+  "previousBest": {"score": 8, "seconds": 143}
+}
+```
+
+**Errors**
+
+| Status | `detail` | When |
+|---|---|---|
+| 401 | `Save your progress first to create a player` | No player cookie |
+
+## POST /api/quiz/attempts/{id}/answers
+
+Answers one question of the player's attempt. The **first answer is final**. The tenth answer finishes the attempt: the server sets its finish time and score in the same transaction. Two requests for the same question at the same moment save only one answer; the other gets a 409.
+
+**Request**
+
+| Field | Type | Required / default | Limits |
+|---|---|---|---|
+| `id` (path) | integer | required | 1 to 2^62 |
+| `questionId` | string | required | 1 to 64 characters |
+| `choice` | integer | required | 0 to 3, the index of the chosen option |
+
+**Response:** the same fields as [`POST /api/quiz/check`](#post-apiquizcheck), plus:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `finished` | boolean | `true` once all 10 questions are answered |
+| `score` | integer or null | Correct answers out of 10 once `finished`, otherwise `null` |
+
+**Example**
+
+```bash
+curl -s -b cookies.txt http://127.0.0.1:8000/api/quiz/attempts/7/answers -H 'Content-Type: application/json' \
+  -d '{"questionId":"hash-avalanche","choice":2}'
+```
+
+```json
+{
+  "questionId": "hash-avalanche",
+  "concept": "hash",
+  "choice": 2,
+  "correct": true,
+  "answer": 2,
+  "explanation": "About half the bits flip, so similar inputs give unrelated hashes.",
+  "finished": false,
+  "score": null
+}
+```
+
+**Errors**
+
+| Status | `detail` | When |
+|---|---|---|
+| 400 | `This question isn't part of the attempt` | `questionId` isn't one of the attempt's 10 questions |
+| 401 | `Save your progress first to create a player` | No player cookie |
+| 404 | `Unknown attempt` | No such attempt, or it belongs to another player |
+| 409 | `You already answered this question` | The question already has an answer (this includes every question of a finished attempt) |
+
 ## GET /api/games/rsa
 
 Lists the Break the Key levels: an RSA public key and an encrypted PIN for each. It **never contains the answers**: no `p`, `q`, `d` or PIN.
@@ -1357,6 +1450,39 @@ curl -s -b cookies.txt -X DELETE http://127.0.0.1:8000/api/me
 
 ```json
 {"player": null}
+```
+
+**Domain errors:** none.
+
+## GET /api/leaderboard
+
+Public. The top 20 players by their **best finished** full quiz: highest score, then shortest time, then earliest finish. Unfinished attempts never count, and topic practice isn't ranked. Only generated nicknames are returned, never player ids or tokens.
+
+**Request:** no parameters. With a player cookie, that player's row has `isMe: true`.
+
+**Response:** `leaders` (object[]), each with:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `rank` | integer | Position, 1 to 20 |
+| `nickname` | string | The player's generated nickname |
+| `score` | integer | Correct answers out of 10 in their best attempt |
+| `seconds` | integer | Time from starting to finishing that attempt |
+| `isMe` | boolean | `true` for the request's own player |
+
+**Example**
+
+```bash
+curl -s -b cookies.txt http://127.0.0.1:8000/api/leaderboard
+```
+
+```json
+{
+  "leaders": [
+    {"rank": 1, "nickname": "Quiet Otter 42", "score": 10, "seconds": 95, "isMe": true},
+    {"rank": 2, "nickname": "Brave Lynx 7", "score": 9, "seconds": 80, "isMe": false}
+  ]
+}
 ```
 
 **Domain errors:** none.
