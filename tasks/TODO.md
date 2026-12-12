@@ -40,7 +40,7 @@ Read [PLAN.md](PLAN.md) first: it has the decisions, the order and the rules for
 - Tasks 1 and 2 above (need 5)
 - [x] [Task 6](task6.md): Key stretching page (needs 1, 5)
 - [x] [Task 7](task7.md): Two-factor codes (needs 5)
-- [ ] [Task 8](task8.md): Cross-site request forgery (needs 5)
+- [x] [Task 8](task8.md): Cross-site request forgery (needs 5)
 
 ## Phase 2: Games and quiz
 - [ ] [Task 9](task9.md): Game framework and Caesar Cracker (needs 5)
