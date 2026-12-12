@@ -67,11 +67,11 @@ function Board({ level, onWin }) {
             <input type="range" min="0" max="25" value={shift}
               onChange={e => setShift(Number(e.target.value))} aria-valuetext={`shift ${shift}`} />
           </label>
-          <div className="query" aria-live="polite" style={{ marginTop: 8 }}>
+          <div className="query" style={{ marginTop: 8 }}>
             {showPreview ? decrypt(level.ciphertext, shift) : <span className="muted">Preview hidden. Submit a guess to see it.</span>}
           </div>
           <div className="row" style={{ marginTop: 12 }}>
-            <button className="btn primary" type="submit" disabled={busy}>Submit shift {shift}</button>
+            <button className="btn primary" type="submit" disabled={busy || result?.correct}>Submit shift {shift}</button>
             {result && !result.correct && committed === shift && <span className="bad">✗ {result.explanation}</span>}
           </div>
         </form>
