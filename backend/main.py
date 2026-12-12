@@ -12,7 +12,7 @@ import math
 import re
 import secrets
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,6 +22,7 @@ import db
 import players
 from games import router as games_router
 from quiz import router as quiz_router
+from sqli_sim import SqliIn, simulate as simulate_sqli
 
 app = FastAPI(title="CyberLens API", lifespan=db.lifespan)
 
@@ -376,103 +377,10 @@ def totp(body: TotpIn):
 
 
 # ---------------------------------------------------------------- SQL injection
-FAKE_USERS = [
-    {"id": 1, "username": "admin", "password": "S3cure!Admin", "role": "admin"},
-    {"id": 2, "username": "alice", "password": "wonderland", "role": "user"},
-    {"id": 3, "username": "bob", "password": "builder42", "role": "user"},
-]
-
-
-class SqliIn(BaseModel):
-    username: str = Field(max_length=200)
-    password: str = Field(max_length=200)
-    mode: str = Field(pattern="^(vulnerable|safe)$")
-
-
-def classify_query(parts: List[Dict[str, Any]]) -> List[Dict[str, str]]:
-    """Walk the concatenated query char by char, tracking whether we're inside a
-    string literal. User-supplied characters that land OUTSIDE a literal are
-    being executed as SQL code: that's the injection."""
-    chars = []
-    for part in parts:
-        chars += [(c, part["user"]) for c in part["text"]]
-    out: List[Dict[str, str]] = []
-    in_str, in_comment = False, False
-    i = 0
-    while i < len(chars):
-        c, from_user = chars[i]
-        if in_comment:
-            kind = "comment"
-        elif c == "'":
-            kind = "injected" if from_user else "sql"
-            in_str = not in_str
-        elif in_str:
-            kind = "data"
-        elif c == "-" and i + 1 < len(chars) and chars[i + 1][0] == "-":
-            in_comment = True
-            kind = "comment"
-        else:
-            kind = "injected" if from_user else "sql"
-        if out and out[-1]["type"] == kind:
-            out[-1]["text"] += c
-        else:
-            out.append({"type": kind, "text": c})
-        i += 1
-    return out
-
-
+# Simulated, never executed: the logic lives in sqli_sim.py.
 @app.post("/api/sqli")
 def sqli(body: SqliIn):
-    u, p = body.username, body.password
-    if body.mode == "safe":
-        rows = [x for x in FAKE_USERS if x["username"] == u and x["password"] == p]
-        return {
-            "query": "SELECT * FROM users WHERE username = ? AND password = ?",
-            "segments": [
-                {"type": "sql", "text": "SELECT * FROM users WHERE username = "},
-                {"type": "param", "text": "?"},
-                {"type": "sql", "text": " AND password = "},
-                {"type": "param", "text": "?"},
-            ],
-            "params": [u, p],
-            "rows": rows,
-            "injected": False,
-            "explanation": "The query shape is fixed before user input arrives. Input is sent "
-            "separately as data, so quotes and dashes are just characters to compare.",
-        }
-
-    parts = [
-        {"text": "SELECT * FROM users WHERE username = '", "user": False},
-        {"text": u, "user": True},
-        {"text": "' AND password = '", "user": False},
-        {"text": p, "user": True},
-        {"text": "'", "user": False},
-    ]
-    query = "".join(x["text"] for x in parts)
-    segments = classify_query(parts)
-    injected = any(s["type"] == "injected" for s in segments)
-    unbalanced = query.split("--")[0].count("'") % 2 == 1
-
-    effective = "".join(s["text"] for s in segments if s["type"] != "comment")
-    tautology = re.search(r"\bor\b\s*('?)(\w+)\1\s*=\s*\1\2\1", effective, re.I)
-    if not injected:
-        rows = [x for x in FAKE_USERS if x["username"] == u and x["password"] == p]
-        explanation = "No quote escaped the string, so the input stayed as data."
-    elif tautology:
-        rows = list(FAKE_USERS)
-        explanation = f"{tautology.group(0).strip()} is always true, so the WHERE clause matches every row."
-    elif any(s["type"] == "comment" for s in segments):
-        m = re.match(r"SELECT \* FROM users WHERE username = '([^']*)'", effective)
-        name = m.group(1) if m else ""
-        rows = [x for x in FAKE_USERS if x["username"] == name]
-        explanation = "'--' starts a SQL comment, so the password check was deleted from the query."
-    elif unbalanced:
-        rows = []
-        explanation = "Syntax error: the stray quote broke the query. Errors like this tell attackers the input reaches SQL."
-    else:
-        rows = []
-        explanation = "Input escaped the string, but this payload didn't change which rows match."
-    return {"query": query, "segments": segments, "rows": rows, "injected": injected, "explanation": explanation}
+    return simulate_sqli(body)
 
 
 # ---------------------------------------------------------------- XSS

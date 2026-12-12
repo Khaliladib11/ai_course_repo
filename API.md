@@ -1,6 +1,6 @@
 # CyberLens API
 
-The FastAPI backend behind CyberLens. Concept endpoints are defined in [`backend/main.py`](backend/main.py), games in [`backend/games.py`](backend/games.py), the quiz in [`backend/quiz.py`](backend/quiz.py), and player endpoints in [`backend/players.py`](backend/players.py).
+The FastAPI backend behind CyberLens. Concept endpoints are defined in [`backend/main.py`](backend/main.py), games in [`backend/games.py`](backend/games.py), the quiz in [`backend/quiz.py`](backend/quiz.py), and player endpoints in [`backend/players.py`](backend/players.py). The SQL injection simulator behind `/api/sqli` and the SQL Injection Escape Room is in [`backend/sqli_sim.py`](backend/sqli_sim.py).
 
 > **For teaching only.** The crypto deliberately uses tiny numbers, and SQL injection is simulated, never executed. Don't reuse any of this as production crypto.
 
@@ -92,6 +92,8 @@ In the example responses below, whitespace is added for readability and `… (tr
 | POST | [`/api/games/rsa/check`](#post-apigamesrsacheck) | Check a Break the Key factor |
 | GET | [`/api/games/phish`](#get-apigamesphish) | Ten random Phish or Legit? messages (no answers) |
 | POST | [`/api/games/phish/check`](#post-apigamesphishcheck) | Check a phishing-or-legitimate answer and get the clues |
+| GET | [`/api/games/sqli`](#get-apigamessqli) | SQL Injection Escape Room levels (no answers) |
+| POST | [`/api/games/sqli/check`](#post-apigamessqlicheck) | Check an Escape Room login attempt or fix |
 | GET | [`/api/quiz`](#get-apiquiz) | Random quiz questions, without answers |
 | GET | [`/api/quiz/topics`](#get-apiquiztopics) | Concepts that have quiz questions |
 | POST | [`/api/quiz/check`](#post-apiquizcheck) | Check one quiz answer |
@@ -1155,6 +1157,123 @@ curl -s http://127.0.0.1:8000/api/games/phish/check -H 'Content-Type: applicatio
 | Status | `detail` | When |
 |---|---|---|
 | 404 | `Unknown item` | `itemId` is valid but no such item exists |
+
+## GET /api/games/sqli
+
+Lists the SQL Injection Escape Room levels. It **never contains the answers**: no win condition and no correct fix.
+
+**Request:** no parameters.
+
+**Response:** `levels` (object[]), each with:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `level` | integer | Level number, 1 to 5 |
+| `kind` | string | `login` (levels 1 to 4: send a username and password) or `choice` (level 5: pick a fix) |
+| `goal` | string | What the player must do |
+| `filter` | boolean | Whether the server rejects input containing a digit or `--` (`true` on level 4 only) |
+| `choices` | object[] | The possible fixes, each with an `id` and a `label`. **Level 5 only** |
+
+**Example**
+
+```bash
+curl -s http://127.0.0.1:8000/api/games/sqli
+```
+
+```json
+{
+  "levels": [
+    {"level": 1, "kind": "login", "goal": "Break the query: make the database report a syntax error.", "filter": false},
+    "… (trimmed)",
+    {
+      "level": 5, "kind": "choice", "goal": "Choose the fix that actually stops SQL injection.", "filter": false,
+      "choices": [
+        {"id": "block_or", "label": "Block the word OR in the input"},
+        "… (trimmed)"
+      ]
+    }
+  ]
+}
+```
+
+**Domain errors:** none.
+
+## POST /api/games/sqli/check
+
+Checks one attempt. Levels 1 to 4 run the login through the same simulator as [`/api/sqli`](#post-apisqli) in `vulnerable` mode: **no SQL is ever executed**. Level 5 checks the chosen fix. A wrong answer's `explanation` is a hint, never the solution.
+
+| Level | Wins when |
+|---|---|
+| 1 | The query has a syntax error (an unmatched quote) |
+| 2 | Input was injected and only `admin` is returned. The real admin password doesn't count |
+| 3 | Input was injected and every user is returned |
+| 4 | As level 3, but input containing a digit or `--` is blocked before the query is built |
+| 5 | `choice` is `parameterized` |
+
+If the input contains an `OR` condition the simulator can't evaluate (such as `OR 2>1`), the attempt doesn't win and `explanation` is `The simulator doesn't understand that one. Try a simpler condition.`
+
+**Request**
+
+| Field | Type | Required / default | Limits |
+|---|---|---|---|
+| `level` | integer | required | 1 to 100 |
+| `username` | string | levels 1 to 4 | max 200 characters |
+| `password` | string | levels 1 to 4 | max 200 characters |
+| `choice` | string | level 5 | `block_or`, `hide_errors`, `limit_length` or `parameterized` |
+
+Fields a level doesn't use are ignored.
+
+**Response: levels 1 to 4**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `correct` | boolean | Whether the attempt meets the level's goal |
+| `blocked` | boolean | Whether the level 4 filter rejected the input |
+| `explanation` | string | What happened, or a hint if it didn't win |
+| `segments` | object[] | The query split into typed pieces, as in [`/api/sqli`](#post-apisqli); empty when `blocked` |
+| `users` | string[] | Usernames of the rows the query returns. Never the passwords |
+| `injected` | boolean | Whether any input ended up as SQL code |
+
+**Response: level 5**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `correct` | boolean | Whether `choice` is the fix that works |
+| `explanation` | string | Why the fix works, or why it fails |
+| `choice` | string | The `choice` that was sent |
+
+**Example**
+
+The username is `admin'--`. Inside a single-quoted shell string, `'\''` produces one `'`.
+
+```bash
+curl -s http://127.0.0.1:8000/api/games/sqli/check -H 'Content-Type: application/json' \
+  -d '{"level":2,"username":"admin'\''--","password":"x"}'
+```
+
+```json
+{
+  "correct": true,
+  "blocked": false,
+  "explanation": "'--' starts a SQL comment, so the password check was deleted from the query. You are logged in as admin without the password.",
+  "segments": [
+    {"type": "sql", "text": "SELECT * FROM users WHERE username = '"},
+    {"type": "data", "text": "admin"},
+    {"type": "injected", "text": "'"},
+    {"type": "comment", "text": "--' AND password = 'x'"}
+  ],
+  "users": ["admin"],
+  "injected": true
+}
+```
+
+**Errors**
+
+| Status | `detail` | When |
+|---|---|---|
+| 400 | `This level needs a username and a password` | Levels 1 to 4 without `username` or `password` |
+| 400 | `This level needs a choice` | Level 5 without `choice` |
+| 404 | `Unknown level` | `level` is within limits but no such level exists |
 
 ## GET /api/health
 

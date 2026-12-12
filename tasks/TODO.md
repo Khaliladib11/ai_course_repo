@@ -46,7 +46,7 @@ Read [PLAN.md](PLAN.md) first: it has the decisions, the order and the rules for
 - [x] [Task 9](task9.md): Game framework and Caesar Cracker (needs 5)
 - [x] [Task 10](task10.md): Break the Key (needs 9)
 - [x] [Task 11](task11.md): Phish or Legit? (needs 9)
-- [ ] [Task 12](task12.md): SQL Injection Escape Room (needs 9)
+- [x] [Task 12](task12.md): SQL Injection Escape Room (needs 9)
 - [x] [Task 13](task13.md): Final quiz (needs 5)
 
 ## Phase 3: Database

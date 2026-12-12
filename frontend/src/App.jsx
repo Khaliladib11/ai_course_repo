@@ -16,6 +16,7 @@ import BreakTheKey from './games/BreakTheKey.jsx'
 import Player from './Player.jsx'
 import Quiz from './quiz/Quiz.jsx'
 import PhishOrLegit from './games/PhishOrLegit.jsx'
+import SqlEscape from './games/SqlEscape.jsx'
 
 const CONCEPTS = [
   { id: 'hash', group: 'Cryptography', icon: '#', title: 'Hashing', tagline: 'One-way fingerprints & the avalanche effect', C: Hashing },
@@ -33,6 +34,7 @@ const CONCEPTS = [
   { id: 'caesar-game', group: 'Games', icon: '🕵', title: 'Caesar Cracker', tagline: 'Break a cipher with letter frequencies', C: CaesarCracker },
   { id: 'rsa-game', group: 'Games', icon: '🗝', title: 'Break the Key', tagline: 'Play Eve: factor n to read the PIN', C: BreakTheKey },
   { id: 'phish-game', group: 'Games', icon: '📨', title: 'Phish or Legit?', tagline: 'Check the sender, the link and the request', C: PhishOrLegit },
+  { id: 'sqli-game', group: 'Games', icon: '🚪', title: 'SQL Injection Escape Room', tagline: 'Break into a fake login, then pick the fix', C: SqlEscape },
   { id: 'quiz', group: 'Test yourself', icon: '?', title: 'Final Quiz', tagline: 'Ten questions, and what to revisit', C: Quiz },
 ]
 
