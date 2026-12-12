@@ -1,7 +1,7 @@
 # CyberLens: security concepts, visualized
 
 Interactive React + Python (FastAPI) app that explains cyber security concepts by letting you poke at them.
-No database: the backend computes everything in memory per request.
+Concept pages use no database: the backend computes them in memory per request. A small SQLite file stores only anonymous players (a random nickname and a cookie), created when you click "Save my progress". SQL injection is still simulated, never run against it.
 
 | Concept | What you can do |
 |---|---|
@@ -39,12 +39,17 @@ npm install        # first time only
 npm run dev
 ```
 
+The database file is `backend/cyberlens.db` unless you set `DATABASE_PATH`; set `COOKIE_SECURE=1` when serving over HTTPS.
+
 Vite proxies `/api/*` to the backend, so just open http://localhost:5173. If the backend runs on another port, set `BACKEND_PORT` before `npm run dev` (`local.sh` does this for you).
 
 ## Layout
 
 ```
-backend/main.py              all API endpoints (FastAPI, stdlib crypto only)
+backend/main.py              app setup and concept endpoints (FastAPI, stdlib crypto only)
+backend/db.py                SQLite connection and migrations (player data only)
+backend/players.py           anonymous players: /api/me
+backend/migrations/          numbered SQL files, run at startup
 frontend/src/App.jsx         sidebar + routing between concepts
 frontend/src/concepts/*.jsx  one visual page per concept
 frontend/src/api.js          fetch helper + debounced useApi hook

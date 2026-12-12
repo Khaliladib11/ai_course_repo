@@ -6,7 +6,8 @@ Guidance for Claude Code when working in this repository.
 
 CyberLens is an educational app that explains security concepts interactively: hashing, Caesar/XOR, RSA, Diffie-Hellman, TLS, password entropy, JWT, SQL injection and XSS. It has a React (Vite) frontend and a FastAPI backend.
 
-- **No database, by design.** Every result is computed in memory per request.
+- **Concept endpoints use no database, by design.** Every concept result is computed in memory per request.
+- **Player data only lives in SQLite** (`backend/db.py`, stdlib `sqlite3`): anonymous players (cookie token, generated nickname) and, later, their progress and quiz scores. Never store concept inputs.
 - **The crypto uses tiny numbers on purpose** so the math is easy to follow. Don't "fix" it into production-grade crypto.
 
 ## Commands
@@ -50,6 +51,14 @@ curl -s localhost:8000/api/rsa -H 'Content-Type: application/json' -d '{"p":61,"
 - Crypto uses the stdlib only (`hashlib`, `hmac`, `secrets`, `base64`). Don't add third-party crypto libraries.
 - Input limits live in the Pydantic `Field`s. Domain errors (e.g. non-prime p/q) raise `HTTPException(400, "message")`.
 - Keep it Python 3.9 compatible: use `typing.List/Dict/Optional`, not `list[...]` or `X | None`.
+- New modules define an `APIRouter` that `main.py` includes; never import from `main.py`.
+
+### Database (`backend/db.py`, `backend/players.py`)
+
+- The path comes from `DATABASE_PATH` (default `backend/cyberlens.db`, git-ignored). Tests get a temporary file from an autouse fixture in `tests/conftest.py`; never let them touch the real file.
+- Use the `get_db` dependency for a per-request connection (autocommit mode) and `with transaction(conn):` to group writes. **Every query uses `?` placeholders**; never build SQL from strings.
+- Schema changes go in a new numbered file in `backend/migrations/` (`002_name.sql`); never edit a merged migration. They run at startup up to `PRAGMA user_version`.
+- `players.current_player` gives the cookie's player row or `None`; `players.require_player` answers 401 without one. The cookie token is never stored (only its SHA-256), logged or returned.
 
 ### Frontend (`frontend/src/`)
 
@@ -68,7 +77,7 @@ curl -s localhost:8000/api/rsa -H 'Content-Type: application/json' -d '{"p":61,"
 
 ## Safety rules for the demos
 
-- **SQL injection is simulated, never executed.** `classify_query` walks the built query character by character and labels each segment `sql`, `data`, `injected`, `comment` or `param`. Login outcomes are decided by regex and heuristics over the in-memory `FAKE_USERS` list:
+- **SQL injection is simulated, never executed**, even now that the app has a real database. `classify_query` walks the built query character by character and labels each segment `sql`, `data`, `injected`, `comment` or `param`. Login outcomes are decided by regex and heuristics over the in-memory `FAKE_USERS` list:
   - tautology → all rows
   - `--` comment → that user
   - unbalanced quote → syntax error

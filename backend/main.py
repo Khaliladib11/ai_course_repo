@@ -1,6 +1,7 @@
 """CyberLens backend: small, stateless endpoints that compute the real thing
 (hashes, ciphers, RSA, Diffie-Hellman, JWT...) so the frontend can visualize it.
-No database: everything lives in memory for the duration of a request."""
+Concept endpoints use no database: everything lives in memory for the duration
+of a request. Only player data is stored (db.py, players.py)."""
 
 import base64
 import hashlib
@@ -17,9 +18,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+import db
+import players
 from games import router as games_router
 
-app = FastAPI(title="CyberLens API")
+app = FastAPI(title="CyberLens API", lifespan=db.lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -27,6 +30,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(games_router)
+app.include_router(players.router)
 
 
 def to_bits(hex_str: str) -> str:
