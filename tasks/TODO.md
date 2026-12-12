@@ -18,13 +18,13 @@
 - [ ] Improve accessibility: contrast, focus rings, keyboard support, and meaning not shown by colour alone
 - [ ] Take before and after screenshots and make sure `npm run build` passes
 
-## [ ] Task 3: Research: deployment ([task3.md](task3.md))
+## [x] Task 3: Research: deployment ([task3.md](task3.md))
 **Goal:** Research and recommend how to deploy CyberLens, without deploying anything, and write the results in `task3-findings.md`.
-- [ ] Compare the options: one container, frontend and backend hosted separately, and serverless
-- [ ] Compare 2 or 3 hosting platforms for each option (cost, cold starts, HTTPS, deploy from Git)
-- [ ] Cover production concerns: CORS, rate limiting, request size limits, security headers and CSP, health check, logging
-- [ ] Sketch a CI/CD setup (GitHub Actions)
-- [ ] Write the recommendation and the list of code changes it needs
+- [x] Compare the options: one container, frontend and backend hosted separately, and serverless
+- [x] Compare 2 or 3 hosting platforms for each option (cost, cold starts, HTTPS, deploy from Git)
+- [x] Cover production concerns: CORS, rate limiting, request size limits, security headers and CSP, health check, logging
+- [x] Sketch a CI/CD setup (GitHub Actions)
+- [x] Write the recommendation and the list of code changes it needs
 
 ---
 
