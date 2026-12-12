@@ -25,3 +25,40 @@
 - [ ] Cover production concerns: CORS, rate limiting, request size limits, security headers and CSP, health check, logging
 - [ ] Sketch a CI/CD setup (GitHub Actions)
 - [ ] Write the recommendation and the list of code changes it needs
+
+---
+
+# Expansion plan
+
+Read [PLAN.md](PLAN.md) first: it has the decisions, the order and the rules for agents. `[ ]` is open, `[~]` is in progress and `[x]` is done. Steps and acceptance criteria are in each task file. Tasks 1 to 3 above are part of the plan; do tasks 4 and 5 before tasks 1 and 2.
+
+## Phase 0: Foundation
+- [x] [Task 4](task4.md): Clean up the repository
+- [~] [Task 5](task5.md): Add tests and fix known bugs (needs 4)
+
+## Phase 1: Concepts and UI
+- Tasks 1 and 2 above (need 5)
+- [ ] [Task 6](task6.md): Key stretching page (needs 1, 5)
+- [ ] [Task 7](task7.md): Two-factor codes (needs 5)
+- [ ] [Task 8](task8.md): Cross-site request forgery (needs 5)
+
+## Phase 2: Games and quiz
+- [ ] [Task 9](task9.md): Game framework and Caesar Cracker (needs 5)
+- [ ] [Task 10](task10.md): Break the Key (needs 9)
+- [ ] [Task 11](task11.md): Phish or Legit? (needs 9)
+- [ ] [Task 12](task12.md): SQL Injection Escape Room (needs 9)
+- [ ] [Task 13](task13.md): Final quiz (needs 5)
+
+## Phase 3: Database
+- [ ] [Task 14](task14.md): Database and anonymous players (needs 5)
+- [ ] [Task 15](task15.md): Save progress (needs 9, 14)
+- [ ] [Task 16](task16.md): Quiz scores and leaderboard (needs 13, 14)
+
+## Phase 4: Deployment
+- Task 3 above (research, any time)
+- [ ] [Task 17](task17.md): Production build (needs 14)
+- [ ] [Task 18](task18.md): Continuous integration (needs 17)
+- [ ] [Task 19](task19.md): Deploy (needs 3, 17, 18)
+
+## Final review
+- [ ] [Task 20](task20.md): Independent review of everything (needs all other tasks)

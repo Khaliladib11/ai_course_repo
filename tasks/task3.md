@@ -1,5 +1,7 @@
 # Task 3: Research: how should we deploy CyberLens?
 
+> **Update from [PLAN.md](PLAN.md):** the app will later get a small SQLite database (task 14), so the host also needs a persistent disk, or the plan must switch to hosted Postgres. Include that, and its cost, in the comparison. You still only research it here.
+
 ## Goal
 Research and recommend how to deploy the app. **This is research only:** don't deploy anything or create cloud resources. The deliverable is a short write-up, `tasks/task3-findings.md`.
 
