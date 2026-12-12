@@ -13,6 +13,7 @@ import Jwt from './concepts/Jwt.jsx'
 import Tls from './concepts/Tls.jsx'
 import CaesarCracker from './games/CaesarCracker.jsx'
 import Player from './Player.jsx'
+import Quiz from './quiz/Quiz.jsx'
 
 const CONCEPTS = [
   { id: 'hash', group: 'Cryptography', icon: '#', title: 'Hashing', tagline: 'One-way fingerprints & the avalanche effect', C: Hashing },
@@ -28,6 +29,7 @@ const CONCEPTS = [
   { id: 'xss', group: 'Web Attacks', icon: '</>', title: 'Cross-Site Scripting', tagline: 'Injecting scripts into other people’s pages', C: Xss },
   { id: 'csrf', group: 'Web Attacks', icon: '🎣', title: 'Cross-Site Request Forgery', tagline: 'Another site sends requests as you', C: Csrf },
   { id: 'caesar-game', group: 'Games', icon: '🕵', title: 'Caesar Cracker', tagline: 'Break a cipher with letter frequencies', C: CaesarCracker },
+  { id: 'quiz', group: 'Test yourself', icon: '?', title: 'Final Quiz', tagline: 'Ten questions, and what to revisit', C: Quiz },
 ]
 
 export default function App() {
@@ -65,7 +67,7 @@ export default function App() {
           <h1>{current.title}</h1>
           <p className="tagline">{current.tagline}</p>
         </header>
-        <current.C key={current.id} />
+        <current.C key={current.id} onNavigate={setActive} concepts={CONCEPTS} />
       </main>
     </div>
   )
